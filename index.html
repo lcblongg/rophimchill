@@ -723,6 +723,13 @@ function showFsBtn(){
 }
 function wireFsBtn(){
   var b=document.getElementById("fsBtn"); if(!b) return;
+  // Chỉ hiện nút phóng to riêng ở nơi nút có sẵn của trình duyệt nằm góc trên trái (iPhone/iPad)
+  // hoặc trên TV (cần nút để remote bấm). Máy tính/Android đã có nút ở góc dưới phải -> ẩn nút riêng đi tránh trùng.
+  var ua = navigator.userAgent || "";
+  var needFs = /iPhone|iPad|iPod/i.test(ua)
+    || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)
+    || /VIDAA|Hisense|SmartTV|SMART-TV|Web0S|Tizen/i.test(ua);
+  if(!needFs){ b.style.display="none"; return; }
   var wrap=document.getElementById("vwrap");
   if(wrap){
     ["pointermove","pointerdown","touchstart"].forEach(function(ev){ wrap.addEventListener(ev, showFsBtn); });

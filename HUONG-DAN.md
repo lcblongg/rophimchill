@@ -1,4 +1,4 @@
-# RoPhimChill v2 — Web app xem phim mọi thiết bị (nguồn KKPhim) + chống chặn bằng proxy
+# RoPhimChill v2 — Web app xem phim mọi thiết bị + chống chặn bằng proxy
 
 Bộ file gồm:
 - `index.html` — toàn bộ app trong 1 file. Chạy trên TV (trình duyệt VIDAA),

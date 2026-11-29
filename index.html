@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoPhimChill — Xem phim mọi thiết bị</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { background:#070912; }
+  body {
+    color:#eef1f8; font-family:-apple-system, "SF Pro Display", Arial, Helvetica, sans-serif;
+    padding:28px 48px 60px; overflow-x:hidden; min-height:100vh;
+    background:
+      radial-gradient(900px 500px at 12% -5%, rgba(255,179,32,.16), transparent 60%),
+      radial-gradient(1000px 620px at 88% 0%, rgba(64,110,255,.20), transparent 60%),
+      radial-gradient(900px 700px at 55% 115%, rgba(150,64,255,.13), transparent 60%),
+      linear-gradient(180deg, #0a0d1a 0%, #070912 100%);
+    background-attachment:fixed;
+  }
+  :focus { outline:none; }
+  .focusable { cursor:pointer; border:1.5px solid transparent; border-radius:16px; }
+  .focusable.focused { border-color:#ffb320; box-shadow:0 0 0 4px rgba(255,179,32,.28), 0 14px 34px rgba(0,0,0,.55); transform:scale(1.04); z-index:2; position:relative; }
+  header {
+    display:flex; align-items:center; gap:28px; flex-wrap:wrap;
+    position:relative; z-index:50; padding:16px 22px; margin-bottom:22px;
+    background:linear-gradient(135deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
+    -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%);
+    border:1px solid rgba(255,255,255,.18); border-radius:22px;
+    box-shadow:0 18px 44px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .logo { font-size:40px; font-weight:bold; color:#ffb320; letter-spacing:1px; text-shadow:0 2px 18px rgba(255,179,32,.35); }
+  .logo span { color:#eef1f8; }
+  nav { display:flex; gap:12px; flex-wrap:wrap; }
+  .navbtn {
+    background:rgba(255,255,255,.08); color:#eef1f8; font-size:22px; padding:12px 22px;
+    border:1px solid rgba(255,255,255,.14);
+    -webkit-backdrop-filter:blur(14px) saturate(150%); backdrop-filter:blur(14px) saturate(150%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 6px 18px rgba(0,0,0,.28);
+  }
+  .navbtn.active { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; border-color:rgba(255,255,255,.35); }
+  .searchbar { flex:1 1 100%; width:100%; display:flex; gap:10px; position:relative; }
+  .sicon { position:absolute; left:18px; top:50%; transform:translateY(-50%); font-size:22px; pointer-events:none; z-index:2; }
+  .searchbar input { flex:1; width:auto; padding-left:54px; }
+  .searchbar input, .setrow input {
+    font-size:22px; padding:12px 18px; border-radius:16px; width:340px; color:#fff;
+    background:rgba(255,255,255,.08); border:1.5px solid rgba(255,255,255,.18);
+    -webkit-backdrop-filter:blur(14px) saturate(150%); backdrop-filter:blur(14px) saturate(150%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.15);
+  }
+  .searchbar input::placeholder, .setrow input::placeholder { color:#9aa5c7; }
+  .searchbar input.focused, .setrow input.focused { border-color:#ffb320; }
+  .suggest {
+    position:absolute; top:calc(100% + 10px); right:0; width:min(580px, 94vw); max-height:calc(100vh - 150px);
+    overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; z-index:80; display:none;
+    background:linear-gradient(160deg, rgba(30,36,60,.82), rgba(14,17,30,.86));
+    -webkit-backdrop-filter:blur(26px) saturate(170%); backdrop-filter:blur(26px) saturate(170%);
+    border:1px solid rgba(255,255,255,.20); border-radius:20px;
+    box-shadow:0 24px 54px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .suggest.open { display:block; }
+  .sug { display:flex; gap:14px; padding:10px 12px; cursor:pointer; align-items:center; border-bottom:1px solid rgba(255,255,255,.07); }
+  .sug:last-child { border-bottom:0; }
+  .sug img { width:56px; height:80px; object-fit:cover; border-radius:10px; background:#1d2440; flex:0 0 auto; }
+  .sug .sname { font-size:19px; color:#fff; line-height:1.3; }
+  .sug .sorigin { font-size:15px; color:#9aa5c7; margin-top:2px; }
+  .sug .smeta { font-size:14px; color:#ffb320; margin-top:3px; }
+  .sug.focused, .sug:hover { background:rgba(255,255,255,.10); }
+  .sugnote { padding:14px 16px; font-size:16px; color:#9aa5c7; }
+  h2.rowtitle { font-size:30px; margin:30px 0 14px; text-shadow:0 2px 14px rgba(0,0,0,.5); }
+  .row { display:flex; gap:18px; overflow-x:auto; padding:10px 4px 18px; scrollbar-width:none; }
+  .row::-webkit-scrollbar { display:none; }
+  .grid { display:flex; flex-wrap:wrap; gap:20px; padding-top:10px; }
+  .card {
+    width:210px; flex:0 0 auto; overflow:hidden; position:relative; border-radius:18px;
+    background:linear-gradient(165deg, rgba(255,255,255,.10), rgba(255,255,255,.04));
+    border:1px solid rgba(255,255,255,.13);
+    box-shadow:0 12px 28px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .ctag { position:absolute; top:8px; left:8px; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#ffb320; font-size:14px; font-weight:bold; padding:3px 9px; border-radius:8px; letter-spacing:.2px; border:1px solid rgba(255,255,255,.14); }
+  .pbar { height:6px; background:rgba(255,255,255,.13); }
+  .pbar i { display:block; height:100%; background:linear-gradient(90deg, #ffc44d, #ff9d1c); }
+  .cdel { position:absolute; top:8px; right:8px; width:30px; height:30px; line-height:30px; text-align:center; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#fff; font-size:16px; border-radius:50%; cursor:pointer; z-index:2; border:1px solid rgba(255,255,255,.16); }
+  .card img { width:100%; height:300px; object-fit:cover; display:block; background:#1d2440; }
+  .card .cname { font-size:19px; padding:10px 12px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card .cmeta { font-size:16px; color:#9aa5c7; padding:0 12px 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badge { display:inline-block; background:rgba(255,179,32,.18); color:#ffc44d; border:1px solid rgba(255,179,32,.45); font-weight:bold; font-size:15px; border-radius:8px; padding:2px 8px; margin-right:6px; }
+  #status { font-size:22px; color:#aeb8d8; margin:18px 0; min-height:28px; }
+  .bigbtn {
+    background:rgba(255,255,255,.09); color:#fff; font-size:22px; padding:14px 26px; display:inline-block;
+    border:1px solid rgba(255,255,255,.15);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18), 0 8px 22px rgba(0,0,0,.30);
+  }
+  .bigbtn.primary { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; border-color:rgba(255,255,255,.35); }
+  #detail, #player, #settings { display:none; }
+  .detailwrap { display:flex; gap:36px; }
+  .detailwrap img { width:340px; height:500px; object-fit:cover; border-radius:20px; background:#1d2440; border:1px solid rgba(255,255,255,.16); box-shadow:0 22px 48px rgba(0,0,0,.5); }
+  .dinfo { flex:1; }
+  .dinfo h1 { font-size:44px; margin-bottom:8px; }
+  .dinfo .origin { font-size:24px; color:#9aa5c7; margin-bottom:14px; }
+  .dinfo .meta { font-size:21px; line-height:1.55; color:#cdd5ee; }
+  .dinfo .content { font-size:20px; line-height:1.6; color:#aeb8d8; margin-top:14px; max-height:190px; overflow:hidden; }
+  .servername { font-size:26px; margin:26px 0 12px; color:#ffb320; }
+  .eps { display:flex; flex-wrap:wrap; gap:12px; }
+  .epbtn {
+    background:rgba(255,255,255,.08); color:#fff; font-size:21px; padding:12px 20px; min-width:110px; text-align:center;
+    border:1px solid rgba(255,255,255,.13); box-shadow:inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .epbtn.playing { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; border-color:rgba(255,255,255,.35); }
+  #player h1 { font-size:34px; margin-bottom:14px; }
+  .videowrap { background:#000; border-radius:20px; overflow:hidden; border:1px solid rgba(255,255,255,.14); box-shadow:0 24px 54px rgba(0,0,0,.55); }
+  video { width:100%; aspect-ratio:16/9; max-height:72vh; background:#000; display:block; }
+  iframe.embed { width:100%; aspect-ratio:16/9; max-height:72vh; border:0; display:block; background:#000; }
+  .prow { display:flex; gap:12px; flex-wrap:wrap; margin-top:16px; }
+  .setrow { margin:18px 0; font-size:22px; line-height:1.6; }
+  .setrow input { width:70%; max-width:820px; }
+  .hint { margin-top:26px; font-size:18px; color:#69739c; line-height:1.6; }
+  @media (max-width: 900px) {
+    body { padding:12px 12px 40px; }
+    header { top:8px; padding:12px 14px; border-radius:18px; gap:14px; }
+    .logo { font-size:28px; }
+    .navbtn { font-size:17px; padding:9px 14px; }
+    .searchbar { margin-left:0; width:100%; }
+    .searchbar input { width:100%; font-size:18px; }
+    .suggest { left:0; right:0; width:100%; }
+    .sug img { width:44px; height:64px; }
+    .sug .sname { font-size:16px; }
+    h2.rowtitle { font-size:22px; margin:20px 0 10px; }
+    .row { gap:10px; }
+    .grid { gap:10px; }
+    .card { width:31%; min-width:104px; }
+    .row .card { width:118px; flex:0 0 auto; }
+    .card img { height:160px; }
+    .row .card img { height:170px; }
+    .card .cname { font-size:14px; padding:7px 8px 2px; }
+    .card .cmeta { font-size:12px; padding:0 8px 8px; }
+    .ctag { font-size:11px; padding:2px 6px; top:5px; left:5px; }
+    .detailwrap { flex-direction:column; gap:16px; }
+    .detailwrap img { width:170px; height:250px; }
+    .dinfo h1 { font-size:28px; }
+    .dinfo .meta, .dinfo .content { font-size:16px; }
+    .epbtn { font-size:16px; padding:9px 13px; min-width:74px; }
+    .bigbtn { font-size:17px; padding:11px 16px; }
+    #player h1 { font-size:22px; }
+    #status { font-size:17px; }
+    .hint { font-size:14px; }
+  }
+
+  .chips { display:flex; flex-wrap:wrap; gap:12px; padding-top:6px; }
+  .chip {
+    font-size:21px; padding:13px 24px; color:#fff; border-radius:999px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 8px 20px rgba(0,0,0,.28);
+  }
+  .chip:hover { background:rgba(255,255,255,.14); }
+  @media (max-width: 900px) {
+    .chips { gap:8px; }
+    .chip { font-size:16px; padding:9px 15px; }
+  }
+
+  header .searchbar input { flex:1; width:auto; padding-left:54px; }
+
+  .sicon { transition:opacity .15s ease; }
+  .searchbar.typing .sicon { opacity:0; }
+  header .searchbar.typing input { padding-left:18px; }
+  .suggest { left:0; right:0; width:auto; }
+  @media (min-width: 901px) {
+    .sug { padding:12px 16px; }
+    .sug img { width:72px; height:104px; border-radius:12px; }
+    .sug .sname { font-size:21px; }
+    .sug .sorigin { font-size:16px; }
+    .sug .smeta { font-size:15px; }
+  }
+
+  header.stickybar { position:sticky; top:14px; }
+  @media (max-width: 900px) { header.stickybar { top:8px; } }
+
+  .videowrap { position:relative; }
+  .fsbtn {
+    position:absolute; right:14px; bottom:56px; z-index:6; width:52px; height:52px; line-height:52px;
+    text-align:center; font-size:26px; color:#fff; cursor:pointer; border-radius:14px;
+    background:rgba(10,12,20,.55); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.28); box-shadow:0 8px 22px rgba(0,0,0,.4);
+  }
+  @media (max-width: 900px) { .fsbtn { width:46px; height:46px; line-height:46px; font-size:23px; bottom:52px; right:10px; } }
+
+  #vwrap .fsbtn { position:absolute; right:14px; bottom:56px; }
+  #vwrap:fullscreen, #vwrap:-webkit-full-screen {
+    display:flex; align-items:center; justify-content:center;
+    background:#000; border-radius:0; border:0;
+  }
+  #vwrap:fullscreen video, #vwrap:-webkit-full-screen video,
+  #vwrap:fullscreen iframe.embed, #vwrap:-webkit-full-screen iframe.embed {
+    width:100%; height:100%; max-height:none; aspect-ratio:auto; flex:none;
+  }
+
+  .fsbtn { transition:opacity .3s ease; }
+  .fsbtn.hiddenbtn { opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">RoPhim<span>Chill</span></div>
+  <nav id="nav"></nav>
+  <div class="searchbar">
+    <span class="sicon">🔍</span>
+    <input id="searchInput" class="focusable" type="text" autocomplete="off">
+    <div id="suggest" class="suggest"></div>
+  </div>
+</header>
+<div id="status">Đang tải...</div>
+<main id="home"></main>
+<section id="detail"></section>
+<section id="player"></section>
+<section id="settings">
+  <h2 class="rowtitle">Cài đặt chống chặn (Proxy)</h2>
+  <div class="setrow">Nếu mạng nhà bạn chặn KKPhim, hãy dán địa chỉ Cloudflare Worker của bạn vào đây (xem HUONG-DAN.md). App sẽ tự chuyển qua proxy khi gọi trực tiếp thất bại.</div>
+  <div class="setrow"><input id="proxyInput" class="focusable" type="text" placeholder="https://phim-proxy.xxx.workers.dev"></div>
+  <div class="setrow">
+    <span class="bigbtn primary focusable" id="proxySave">Lưu proxy</span>
+    <span class="bigbtn focusable" id="proxyOff">Tắt proxy</span>
+    <span class="bigbtn focusable" id="proxyState"></span>
+  </div>
+  <div class="setrow" style="color:#9aa5c7">Mẹo: mở app bằng link có sẵn <b>?proxy=ĐỊA_CHỈ_WORKER</b> ở cuối thì app tự lưu, khỏi gõ trên TV.</div>
+</section>
+<div class="hint">Điều khiển: phím mũi tên / vuốt-chạm để di chuyển • OK/Enter để chọn • Back/Backspace để quay lại • Điện thoại & máy tính: bấm/chạm như web bình thường.</div>
+
+<script>
+"use strict";
+var API = "https://phimapi.com";
+var IMG = "https://phimimg.com";
+var state = { view:"home", category:null, page:1, slug:null, detail:null, currentEp:null, hls:null, lastFocus:null, hlsRetried:false };
+
+/* ---------- Proxy (chống chặn) ---------- */
+var proxyBase = "";
+try { proxyBase = localStorage.getItem("phimtv_proxy") || ""; } catch(e) {}
+try {
+  var qp = new URLSearchParams(window.location.search).get("proxy");
+  if (qp) { proxyBase = qp; localStorage.setItem("phimtv_proxy", qp); localStorage.setItem("phimtv_useproxy","1"); }
+} catch(e) {}
+var useProxy = false;
+try { useProxy = localStorage.getItem("phimtv_useproxy") === "1" && !!proxyBase; } catch(e) {}
+function proxied(u){
+  if (!proxyBase) return u;
+  return proxyBase.replace(/\/+$/,"") + "/?url=" + encodeURIComponent(u);
+}
+function enableProxy(){
+  if (!proxyBase) return false;
+  useProxy = true;
+  try { localStorage.setItem("phimtv_useproxy","1"); } catch(e) {}
+  return true;
+}
+function fetchJson(url){
+  return fetch(url).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); });
+}
+function api(path){
+  var direct = API + path;
+  if (useProxy && proxyBase) return fetchJson(proxied(direct));
+  return fetchJson(direct).catch(function(err){
+    if (proxyBase && enableProxy()) {
+      setStatus("Không gọi trực tiếp được (có thể bị nhà mạng chặn) — đã chuyển qua proxy, đang tải lại...");
+      return fetchJson(proxied(direct));
+    }
+    throw err;
+  });
+}
+function imgUrl(p){
+  if(!p) return "";
+  var u;
+  if(p.indexOf("http")===0) u = p;
+  else if(p.charAt(0)==="/") u = IMG + p;
+  else u = IMG + "/" + p;
+  return (useProxy && proxyBase) ? proxied(u) : u;
+}
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+function setStatus(t){ document.getElementById("status").textContent = t||""; }
+
+/* ---------- Focus / remote navigation ---------- */
+function focusables(){
+  var list = [];
+  var scope = document;
+  if (state.view==="detail") scope = document.getElementById("detail");
+  else if (state.view==="player") scope = document.getElementById("player");
+  else if (state.view==="settings") scope = document.getElementById("settings");
+  var els = scope.querySelectorAll(".focusable");
+  for(var i=0;i<els.length;i++){ if(els[i].offsetParent!==null) list.push(els[i]); }
+  if (state.view!=="home"){
+    var head = document.querySelectorAll("header .focusable");
+    for(var j=0;j<head.length;j++){ if(head[j].offsetParent!==null) list.push(head[j]); }
+  }
+  return list;
+}
+function setFocus(el){
+  if(!el) return;
+  var prev = document.querySelectorAll(".focused");
+  for(var i=0;i<prev.length;i++) prev[i].classList.remove("focused");
+  el.classList.add("focused");
+  el.scrollIntoView({block:"nearest", inline:"nearest"});
+  state.lastFocus = el;
+}
+function moveFocus(dir){
+  var list = focusables(); if(!list.length) return;
+  var cur = document.querySelector(".focused");
+  if(!cur || list.indexOf(cur)<0){ setFocus(list[0]); return; }
+  var r = cur.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+  var best=null, bestScore=1e18;
+  for(var i=0;i<list.length;i++){
+    var el=list[i]; if(el===cur) continue;
+    var b=el.getBoundingClientRect(), x=b.left+b.width/2, y=b.top+b.height/2;
+    var dx=x-cx, dy=y-cy, ok=false, primary=0, secondary=0;
+    if(dir==="right" && dx>10){ ok=true; primary=dx; secondary=Math.abs(dy); }
+    if(dir==="left" && dx<-10){ ok=true; primary=-dx; secondary=Math.abs(dy); }
+    if(dir==="down" && dy>10){ ok=true; primary=dy; secondary=Math.abs(dx); }
+    if(dir==="up" && dy<-10){ ok=true; primary=-dy; secondary=Math.abs(dx); }
+    if(!ok) continue;
+    var score = primary + secondary*2.2;
+    if(score<bestScore){ bestScore=score; best=el; }
+  }
+  if(best) setFocus(best);
+}
+document.addEventListener("keydown", function(e){
+  var k = e.key, code = e.keyCode || e.which;
+  var tag = (document.activeElement && document.activeElement.tagName) || "";
+  if(tag==="INPUT" && k!=="Escape" && code!==461 && code!==10009) return;
+  if(k==="ArrowRight"){ moveFocus("right"); e.preventDefault(); }
+  else if(k==="ArrowLeft"){ moveFocus("left"); e.preventDefault(); }
+  else if(k==="ArrowDown"){ moveFocus("down"); e.preventDefault(); }
+  else if(k==="ArrowUp"){ moveFocus("up"); e.preventDefault(); }
+  else if(k==="Enter" || code===13){
+    var f=document.querySelector(".focused");
+    if(f){ if(f.tagName==="INPUT"){ f.focus(); } else { f.click(); } e.preventDefault(); }
+  }
+  else if(k==="Escape" || k==="Backspace" || code===461 || code===10009 || code===8){
+    if(tag==="INPUT"){ document.activeElement.blur(); e.preventDefault(); return; }
+    goBack(); e.preventDefault();
+  }
+});
+document.addEventListener("click", function(e){
+  var t = e.target;
+  while(t && !(t.classList && t.classList.contains("focusable"))) t = t.parentElement;
+  if(t) setFocus(t);
+});
+
+/* ---------- Views ---------- */
+var CATS = [
+  {key:"home", label:"Trang chủ"},
+  {key:"phim-moi-cap-nhat", label:"Phim mới"},
+  {key:"phim-le", label:"Phim rạp"},
+  {key:"phim-bo", label:"Phim bộ"},
+  {key:"hoat-hinh", label:"Hoạt hình"},
+  {key:"tv-shows", label:"TV Shows"},
+  {key:"favorites", label:"Yêu thích"},
+  {key:"genres", label:"Thể loại"},
+  {key:"countries", label:"Quốc gia"}
+];
+function buildNav(){
+  var nav = document.getElementById("nav"); nav.innerHTML="";
+  CATS.forEach(function(c){
+    var b=document.createElement("button");
+    b.className="navbtn focusable"+(state.category===c.key||(state.view==="home"&&!state.category&&c.key==="home")||(state.view==="settings"&&c.key==="settings")?" active":"");
+    b.textContent=c.label;
+    b.onclick=function(){ if(c.key==="genres") openBrowse("genre"); else if(c.key==="countries") openBrowse("country"); else if(c.key==="settings") openSettings(); else openCategory(c.key); };
+    nav.appendChild(b);
+  });
+}
+function show(view){
+  state.view=view;
+  document.querySelector("header").classList.toggle("stickybar", view==="home" && state.stickyHome===true);
+  document.getElementById("home").style.display = view==="home" ? "block":"none";
+  document.getElementById("detail").style.display = view==="detail" ? "block":"none";
+  document.getElementById("player").style.display = view==="player" ? "block":"none";
+  document.getElementById("settings").style.display = view==="settings" ? "block":"none";
+  window.scrollTo(0,0);
+}
+var COUNTRY_VI = {"my":"Mỹ","au-my":"Âu Mỹ","nhat-ban":"Nhật Bản","han-quoc":"Hàn Quốc","trung-quoc":"Trung Quốc","dai-loan":"Đài Loan","hong-kong":"Hồng Kông","thai-lan":"Thái Lan","an-do":"Ấn Độ","phap":"Pháp","duc":"Đức","anh":"Anh","tay-ban-nha":"Tây Ban Nha","y":"Ý","nga":"Nga","uc":"Úc","canada":"Canada","viet-nam":"Việt Nam","ha-lan":"Hà Lan","thuy-dien":"Thụy Điển","dan-mach":"Đan Mạch","na-uy":"Na Uy","phan-lan":"Phần Lan","bi":"Bỉ","a-rap-xe-ut":"Ả Rập Xê Út","tho-nhi-ky":"Thổ Nhĩ Kỳ","mexico":"Mexico","brazil":"Brazil","argentina":"Argentina","indonesia":"Indonesia","malaysia":"Malaysia","philippines":"Philippines","singapore":"Singapore","nam-phi":"Nam Phi","ai-cap":"Ai Cập","ba-lan":"Ba Lan","bo-dao-nha":"Bồ Đào Nha","hy-lap":"Hy Lạp","ireland":"Ireland","nl":"Hà Lan","us":"Mỹ","jp":"Nhật Bản","kr":"Hàn Quốc","cn":"Trung Quốc","tw":"Đài Loan","hk":"Hồng Kông","th":"Thái Lan","in":"Ấn Độ","fr":"Pháp","de":"Đức","gb":"Anh","uk":"Anh","es":"Tây Ban Nha","it":"Ý","ru":"Nga","au":"Úc","ca":"Canada","vn":"Việt Nam","no":"Na Uy","se":"Thụy Điển","dk":"Đan Mạch","fi":"Phần Lan","be":"Bỉ","ch":"Thụy Sĩ","at":"Áo","pt":"Bồ Đào Nha","gr":"Hy Lạp","tr":"Thổ Nhĩ Kỳ","eg":"Ai Cập","za":"Nam Phi","ar":"Argentina","br":"Brazil","mx":"Mexico","id":"Indonesia","pl":"Ba Lan","ie":"Ireland","il":"Israel","ua":"Ukraine","cz":"Séc","hu":"Hungary","ro":"Romania","cl":"Chile","co":"Colombia","pe":"Peru","ng":"Nigeria","ke":"Kenya","ma":"Maroc","dz":"Algeria","lk":"Sri Lanka","pk":"Pakistan","bd":"Bangladesh","kh":"Campuchia","mm":"Myanmar","la":"Lào","np":"Nepal","ir":"Iran","iq":"Iraq","sa":"Ả Rập Xê Út","ae":"UAE","qa":"Qatar","kw":"Kuwait","jo":"Jordan","lb":"Liban","sy":"Syria","ps":"Palestine","kz":"Kazakhstan","uz":"Uzbekistan","az":"Azerbaijan","ge":"Georgia","am":"Armenia","by":"Belarus","lt":"Litva","lv":"Latvia","ee":"Estonia","hr":"Croatia","rs":"Serbia","ba":"Bosnia","me":"Montenegro","mk":"Bắc Macedonia","al":"Albania","bg":"Bulgaria","sk":"Slovakia","si":"Slovenia","is":"Iceland","lu":"Luxembourg","mt":"Malta","cy":"Síp","et":"Ethiopia","gh":"Ghana","tz":"Tanzania","ao":"Angola","mz":"Mozambique","ug":"Uganda","sd":"Sudan","ly":"Libya","tn":"Tunisia","ye":"Yemen","af":"Afghanistan","lk2":"Sri Lanka"};
+function countryNames(m){
+  return (m.country||[]).map(function(c){
+    if (COUNTRY_VI[c.slug]) return COUNTRY_VI[c.slug];
+    var code = String(c.name||"").trim().toLowerCase();
+    if (/^[a-z]{2}$/.test(code) && COUNTRY_VI[code]) return COUNTRY_VI[code];
+    return c.name || "";
+  }).filter(Boolean);
+}
+function cardHtml(m){
+  var meta = [m.year||"", m.quality||"", m.lang||"", m.episode_current||""].filter(Boolean).join(" • ");
+  var countries = countryNames(m);
+  var tag = countries.length ? '<span class="ctag">'+esc(countries.join(" • "))+'</span>' : "";
+  return '<div class="card focusable" data-slug="'+esc(m.slug)+'" tabindex="-1">'
+    + '<img src="'+esc(imgUrl(m.poster_url||m.thumb_url))+'" alt="" loading="lazy">'
+    + tag
+    + '<div class="cname">'+esc(m.name)+'</div>'
+    + '<div class="cmeta">'+esc(meta)+'</div></div>';
+}
+function bindCards(root){
+  var cards = root.querySelectorAll(".card");
+  for(var i=0;i<cards.length;i++){
+    cards[i].onclick = (function(slug){ return function(){ openDetail(slug); }; })(cards[i].getAttribute("data-slug"));
+  }
+}
+/* ---------- Điều hướng theo lịch sử trình duyệt (vuốt quay lại / nút Back) ---------- */
+var histDepth = 0, restoring = false;
+function pushNav(desc){
+  if(restoring) return;
+  try{ history.pushState({rp:desc}, ""); histDepth++; }catch(e){}
+}
+function replaceNav(desc){
+  try{ history.replaceState({rp:desc}, ""); }catch(e){}
+}
+function applyNav(desc){
+  if(!desc) return;
+  restoring = true;
+  if(desc.view==="home"){
+    if(desc.cat==="search" && desc.q){ doSearch(desc.q); restoring = false; }
+    else if(desc.cat && desc.cat!=="home"){ openCategory(desc.cat); restoring = false; }
+    else { stopPlayer(); state.category=null; buildNav(); loadHome(); restoring = false; }
+  } else if(desc.view==="browse"){
+    openBrowse(desc.kind); restoring = false;
+  } else if(desc.view==="listing"){
+    openListing(desc.kind, desc.slug, desc.name); restoring = false;
+  } else if(desc.view==="detail"){
+    openDetail(desc.slug); restoring = false;
+  } else if(desc.view==="player"){
+    if(state.detail && ((state.detail.movie||{}).slug===desc.slug || state.slug===desc.slug)){
+      playEpisode(desc.si, desc.ei); restoring = false;
+    } else {
+      api("/phim/"+desc.slug).then(function(d){
+        state.detail=d; state.slug=desc.slug; playEpisode(desc.si, desc.ei); restoring = false;
+      }).catch(function(){ restoring = false; });
+    }
+  } else { restoring = false; }
+}
+window.addEventListener("popstate", function(e){
+  var desc = e.state && e.state.rp;
+  if(!desc) return; // mục lịch sử không phải của app -> để trình duyệt tự xử lý (thoát trang)
+  if(histDepth>0) histDepth--;
+  applyNav(desc);
+});
+
+function openCategory(key){
+  pushNav({view:"home", cat:key});
+  state.stickyHome = false;
+  stopPlayer();
+  if(key==="home"){ state.category=null; buildNav(); loadHome(); return; }
+  if(key==="favorites"){ loadFavorites(); return; }
+  state.category=key; state.page=1;
+  show("home"); setStatus("Đang tải...");
+  api("/v1/api/danh-sach/"+key+"?page=1&limit=24").then(function(d){
+    var items=(d.data&&d.data.items)||[];
+    var title = CATS.filter(function(c){return c.key===key;})[0].label;
+    var home=document.getElementById("home");
+    home.innerHTML = '<h2 class="rowtitle">'+esc(title)+'</h2><div class="grid" id="grid"></div>'
+      + '<div style="margin-top:26px"><span class="bigbtn focusable" id="moreBtn">Tải thêm ▾</span></div>';
+    document.getElementById("grid").innerHTML = items.map(cardHtml).join("");
+    bindCards(home);
+    document.getElementById("moreBtn").onclick=function(){ loadMore(key); };
+    setStatus(items.length? "" : "Chưa có dữ liệu.");
+    var first=home.querySelector(".card"); if(first) setFocus(first);
+    buildNav();
+  }).catch(function(err){ setStatus("Lỗi tải dữ liệu: "+err.message+" — kiểm tra mạng rồi thử tải lại sau ít phút."); });
+}
+function loadMore(key){
+  state.page++;
+  setStatus("Đang tải thêm...");
+  api("/v1/api/danh-sach/"+key+"?page="+state.page+"&limit=24").then(function(d){
+    var items=(d.data&&d.data.items)||[];
+    var grid=document.getElementById("grid");
+    var tmp=document.createElement("div"); tmp.innerHTML=items.map(cardHtml).join("");
+    while(tmp.firstChild) grid.appendChild(tmp.firstChild);
+    bindCards(grid); setStatus("");
+    var cards = grid.querySelectorAll(".card");
+    if(cards.length && items.length) setFocus(cards[cards.length-items.length]);
+  }).catch(function(){ setStatus("Không tải thêm được."); });
+}
+function loadHome(){
+  state.stickyHome = true;
+  state.category=null; show("home"); setStatus("Đang tải...");
+  var sections=[["phim-moi-cap-nhat","Phim mới cập nhật"],["phim-le","Phim rạp"],["phim-bo","Phim bộ"],["hoat-hinh","Hoạt hình"],["tv-shows","TV Shows"]];
+  var home=document.getElementById("home"); home.innerHTML="";
+  // Hàng "Xem tiếp" từ lịch sử xem dở trên máy này
+  var histAll=loadHist();
+  var entries=Object.keys(histAll).map(function(k){ return histAll[k]; }).sort(function(a,b){ return b.updatedAt-a.updatedAt; }).slice(0,12);
+  if(entries.length){
+    var cdiv=document.createElement("div");
+    cdiv.setAttribute("data-idx", -1);
+    cdiv.innerHTML='<h2 class="rowtitle">▶ Xem tiếp (đang xem dở)</h2><div class="row">'+entries.map(continueCardHtml).join("")+'</div>';
+    home.appendChild(cdiv);
+    bindContinue(cdiv);
+  }
+  var done=0, failed=0;
+  sections.forEach(function(sec, idx){
+    api("/v1/api/danh-sach/"+sec[0]+"?page=1&limit=12").then(function(d){
+      var items=(d.data&&d.data.items)||[];
+      var div=document.createElement("div");
+      div.setAttribute("data-idx", idx);
+      div.innerHTML='<h2 class="rowtitle">'+esc(sec[1])+'</h2><div class="row">'+items.map(cardHtml).join("")+'</div>';
+      var placed=false;
+      var children=home.children;
+      for(var i=0;i<children.length;i++){ if(parseInt(children[i].getAttribute("data-idx"),10)>idx){ home.insertBefore(div,children[i]); placed=true; break; } }
+      if(!placed) home.appendChild(div);
+      bindCards(div);
+      if(idx===0){ var f=div.querySelector(".card"); if(f && !document.querySelector(".focused")) setFocus(f); }
+    }).catch(function(){ failed++; }).then(function(){
+      done++;
+      if(done===sections.length) setStatus(failed===sections.length ? "Không tải được dữ liệu. Có thể mạng đang chặn nguồn phim — thử tải lại sau ít phút." : "");
+    });
+  });
+  buildNav();
+}
+function loadFavorites(){
+  state.category="favorites"; show("home");
+  var favs=[]; try{ favs=JSON.parse(localStorage.getItem("phimtv_favs")||"[]"); }catch(e){}
+  var home=document.getElementById("home");
+  if(!favs.length){ home.innerHTML='<h2 class="rowtitle">Yêu thích</h2><div style="font-size:24px;color:#9aa5c7">Chưa có phim nào. Mở một phim và chọn “Thêm yêu thích”.</div>'; setStatus(""); buildNav(); return; }
+  home.innerHTML='<h2 class="rowtitle">Yêu thích</h2><div class="grid">'+favs.map(cardHtml).join("")+'</div>';
+  bindCards(home); setStatus("");
+  var f=home.querySelector(".card"); if(f) setFocus(f);
+  buildNav();
+}
+function isFav(slug){
+  try{ return JSON.parse(localStorage.getItem("phimtv_favs")||"[]").some(function(m){return m.slug===slug;}); }catch(e){ return false; }
+}
+function toggleFav(m){
+  var favs=[]; try{ favs=JSON.parse(localStorage.getItem("phimtv_favs")||"[]"); }catch(e){}
+  if(isFav(m.slug)){ favs=favs.filter(function(x){return x.slug!==m.slug;}); }
+  else { favs.push({slug:m.slug, name:m.name, poster_url:m.poster_url, thumb_url:m.thumb_url, year:m.year, quality:m.quality, lang:m.lang, country:m.country}); }
+  try{ localStorage.setItem("phimtv_favs", JSON.stringify(favs)); }catch(e){}
+}
+
+/* ---------- Duyệt theo Thể loại / Quốc gia ---------- */
+var GENRES = [["tinh-cam","Tình Cảm"],["kinh-di","Kinh Dị"],["hanh-dong","Hành Động"],["hai-huoc","Hài Hước"],["tam-ly","Tâm Lý"],["hinh-su","Hình Sự"],["phieu-luu","Phiêu Lưu"],["bi-an","Bí Ẩn"],["vien-tuong","Viễn Tưởng"],["gia-tuong","Giả Tưởng"],["co-trang","Cổ Trang"],["vo-thuat","Võ Thuật"],["chien-tranh","Chiến Tranh"],["chinh-kich","Chính Kịch"],["gia-dinh","Gia Đình"],["hoc-duong","Học Đường"],["hoat-hinh","Hoạt Hình"],["than-thoai","Thần Thoại"],["tai-lieu","Tài Liệu"],["the-thao","Thể Thao"],["am-nhac","Âm Nhạc"],["phim-18","Phim 18+"]];
+var COUNTRIES = [["au-my","Âu Mỹ"],["han-quoc","Hàn Quốc"],["trung-quoc","Trung Quốc"],["nhat-ban","Nhật Bản"],["viet-nam","Việt Nam"],["thai-lan","Thái Lan"],["dai-loan","Đài Loan"],["hong-kong","Hồng Kông"],["an-do","Ấn Độ"],["anh","Anh"],["phap","Pháp"],["duc","Đức"],["y","Ý"],["nga","Nga"],["uc","Úc"],["canada","Canada"],["tay-ban-nha","Tây Ban Nha"],["ha-lan","Hà Lan"],["thuy-dien","Thụy Điển"],["dan-mach","Đan Mạch"],["na-uy","Na Uy"],["phan-lan","Phần Lan"],["bi","Bỉ"],["thuy-si","Thụy Sĩ"],["ao","Áo"],["bo-dao-nha","Bồ Đào Nha"],["ireland","Ireland"],["ba-lan","Ba Lan"],["hy-lap","Hy Lạp"],["tho-nhi-ky","Thổ Nhĩ Kỳ"],["a-rap-xe-ut","Ả Rập Xê Út"],["mexico","Mexico"],["brazil","Brazil"],["nam-phi","Nam Phi"],["ai-cap","Ai Cập"],["indonesia","Indonesia"],["malaysia","Malaysia"],["philippines","Philippines"],["singapore","Singapore"]];
+function openBrowse(kind){
+  pushNav({view:"browse", kind:kind});
+  state.stickyHome = false;
+  stopPlayer();
+  state.category = kind==="genre" ? "genres" : "countries";
+  state.listing = null;
+  show("home"); setStatus("");
+  var list = kind==="genre" ? GENRES : COUNTRIES;
+  var title = kind==="genre" ? "Thể loại" : "Quốc gia";
+  var home = document.getElementById("home");
+  home.innerHTML = '<h2 class="rowtitle">'+title+' — chọn một mục để xem phim</h2><div class="chips">'
+    + list.map(function(x){ return '<span class="chip focusable" data-kind="'+kind+'" data-slug="'+esc(x[0])+'" data-name="'+esc(x[1])+'">'+esc(x[1])+'</span>'; }).join("")
+    + '</div>';
+  var chips = home.querySelectorAll(".chip");
+  for(var i=0;i<chips.length;i++){
+    chips[i].onclick = (function(el){ return function(){ openListing(el.getAttribute("data-kind"), el.getAttribute("data-slug"), el.getAttribute("data-name")); }; })(chips[i]);
+  }
+  buildNav();
+  var f = home.querySelector(".chip"); if(f) setFocus(f);
+}
+function openListing(kind, slug, name){
+  pushNav({view:"listing", kind:kind, slug:slug, name:name});
+  state.stickyHome = false;
+  stopPlayer();
+  state.category = kind==="genre" ? "genres" : "countries";
+  state.page = 1;
+  state.listing = { base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name };
+  show("home"); setStatus("Đang tải phim: "+name+"...");
+  api(state.listing.base+"?page=1&limit=24").then(function(d){
+    var items = (d.data&&d.data.items)||[];
+    var home = document.getElementById("home");
+    home.innerHTML = '<h2 class="rowtitle">'+esc(name)+'</h2><div class="grid" id="grid"></div>'
+      + '<div style="margin-top:26px"><span class="bigbtn focusable" id="moreBtn">Tải thêm ▾</span></div>';
+    document.getElementById("grid").innerHTML = items.map(cardHtml).join("");
+    bindCards(home);
+    document.getElementById("moreBtn").onclick = function(){ loadMoreListing(); };
+    setStatus(items.length ? "" : "Chưa có dữ liệu.");
+    var first = home.querySelector(".card"); if(first) setFocus(first);
+    buildNav();
+  }).catch(function(err){ setStatus("Lỗi tải dữ liệu: "+err.message); });
+}
+function loadMoreListing(){
+  if(!state.listing) return;
+  state.page++;
+  setStatus("Đang tải thêm...");
+  api(state.listing.base+"?page="+state.page+"&limit=24").then(function(d){
+    var items = (d.data&&d.data.items)||[];
+    var grid = document.getElementById("grid"); if(!grid) return;
+    var tmp = document.createElement("div"); tmp.innerHTML = items.map(cardHtml).join("");
+    while(tmp.firstChild) grid.appendChild(tmp.firstChild);
+    bindCards(grid);
+    setStatus(items.length ? "" : "Đã hết phim trong mục này.");
+    var cards = grid.querySelectorAll(".card");
+    if(cards.length && items.length) setFocus(cards[cards.length-items.length]);
+  }).catch(function(){ setStatus("Không tải thêm được."); });
+}
+
+/* ---------- Detail ---------- */
+function openDetail(slug){
+  pushNav({view:"detail", slug:slug});
+  stopPlayer();
+  state.slug=slug; show("detail"); setStatus("Đang tải phim...");
+  var sec=document.getElementById("detail"); sec.innerHTML="";
+  api("/phim/"+slug).then(function(d){
+    var m=d.movie||{}; state.detail=d;
+    var cats=(m.category||[]).map(function(c){return c.name;}).join(", ");
+    var countries=(m.country||[]).map(function(c){return c.name;}).join(", ");
+    var actors=(m.actor||[]).slice(0,6).join(", ");
+    var html='<div class="detailwrap"><img src="'+esc(imgUrl(m.poster_url||m.thumb_url))+'" alt="">'
+      + '<div class="dinfo"><h1>'+esc(m.name)+'</h1><div class="origin">'+esc(m.origin_name||"")+'</div>'
+      + '<div class="meta">'
+      + (m.year? '<span class="badge">'+esc(m.year)+'</span>':"")
+      + (m.quality? '<span class="badge">'+esc(m.quality)+'</span>':"")
+      + (m.lang? '<span class="badge">'+esc(m.lang)+'</span>':"")
+      + '<br>Năm: '+esc(m.year||"—")+' • Thời lượng: '+esc(m.time||"—")+' • Tập: '+esc(m.episode_current||"—")
+      + '<br>Thể loại: '+esc(cats||"—")+' • Quốc gia: '+esc(countries||"—")
+      + (actors? '<br>Diễn viên: '+esc(actors):"")
+      + (m.director && m.director[0] && m.director[0]!=="N/A" ? '<br>Đạo diễn: '+esc(m.director.join(", ")):"")
+      + '</div><div class="content">'+esc((m.content||"").replace(/<[^>]+>/g,""))+'</div>'
+      + '<div style="margin-top:20px"><span class="bigbtn focusable" id="favBtn">'+(isFav(slug)?"★ Đã yêu thích (bấm để bỏ)":"☆ Thêm vào yêu thích")+'</span></div>'
+      + '</div></div>';
+    var eps=d.episodes||[];
+    if(!eps.length){ html+='<div class="servername">Phim chưa có tập nào.</div>'; }
+    eps.forEach(function(server, si){
+      html+='<div class="servername">Server: '+esc(server.server_name||(""+(si+1)))+'</div><div class="eps">';
+      (server.server_data||[]).forEach(function(ep, ei){
+        html+='<span class="epbtn focusable" data-server="'+si+'" data-ep="'+ei+'">'+esc(ep.name||("Tập "+(ei+1)))+'</span>';
+      });
+      html+='</div>';
+    });
+    sec.innerHTML=html;
+    document.getElementById("favBtn").onclick=function(){
+      toggleFav(m); this.textContent = isFav(slug) ? "★ Đã yêu thích (bấm để bỏ)" : "☆ Thêm vào yêu thích";
+    };
+    var btns=sec.querySelectorAll(".epbtn");
+    for(var i=0;i<btns.length;i++){
+      btns[i].onclick=(function(el){ return function(){ playEpisode(parseInt(el.getAttribute("data-server"),10), parseInt(el.getAttribute("data-ep"),10)); }; })(btns[i]);
+    }
+    setStatus("");
+    var first=sec.querySelector(".epbtn")||sec.querySelector("#favBtn"); if(first) setFocus(first);
+  }).catch(function(err){ setStatus("Lỗi tải chi tiết phim: "+err.message); });
+}
+
+/* ---------- Lịch sử xem / xem tiếp ---------- */
+var HIST_KEY = "phimtv_history";
+function loadHist(){ try{ return JSON.parse(localStorage.getItem(HIST_KEY)||"{}"); }catch(e){ return {}; } }
+function saveHist(h){ try{ localStorage.setItem(HIST_KEY, JSON.stringify(h)); }catch(e){} }
+function histKey(slug, si, ei){ return slug+"|"+si+"|"+ei; }
+function fmtTime(s){
+  s = Math.max(0, Math.floor(s||0));
+  var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return (h>0 ? h+":" : "") + (h>0 && m<10 ? "0" : "") + m + ":" + (sec<10 ? "0" : "") + sec;
+}
+function recordProgress(){
+  var v = document.getElementById("vid");
+  var d = state.detail;
+  if(!v || !d || !state.currentEp) return;
+  var m = d.movie||{};
+  var slug = m.slug || state.slug; if(!slug) return;
+  var t = v.currentTime||0, dur = v.duration||0;
+  if(t < 5) return;
+  var si = state.currentEp.server, ei = state.currentEp.ep;
+  var server = (d.episodes||[])[si]||{};
+  var ep = (server.server_data||[])[ei]||{};
+  var h = loadHist();
+  h[histKey(slug, si, ei)] = { slug:slug, name:m.name||"", origin_name:m.origin_name||"", poster_url:m.poster_url||"", thumb_url:m.thumb_url||"", country:m.country||[], si:si, ei:ei, epName:ep.name||"", serverName:server.server_name||"", time:t, duration:dur, updatedAt:Date.now() };
+  var keys = Object.keys(h);
+  if(keys.length > 30){
+    keys.sort(function(a,b){ return h[a].updatedAt - h[b].updatedAt; });
+    keys.slice(0, keys.length-30).forEach(function(x){ delete h[x]; });
+  }
+  saveHist(h);
+}
+function getResume(slug, si, ei){ return loadHist()[histKey(slug, si, ei)] || null; }
+function removeHistEntry(key){ var h = loadHist(); delete h[key]; saveHist(h); }
+var pendingLink = null; // link xem tiếp mở từ thiết bị khác: {slug, si, ei, time}
+function resumeFromHist(en){
+  setStatus("Đang mở lại đoạn bạn đang xem dở...");
+  api("/phim/"+en.slug).then(function(d){
+    state.detail = d; state.slug = en.slug;
+    playEpisode(en.si||0, en.ei||0);
+  }).catch(function(err){ setStatus("Không mở lại được phim: "+err.message); });
+}
+function continueCardHtml(en){
+  var pct = en.duration ? Math.min(100, Math.round(en.time/en.duration*100)) : 0;
+  var countries = countryNames(en);
+  var tag = countries.length ? '<span class="ctag">'+esc(countries.join(" • "))+'</span>' : "";
+  var meta = (en.epName ? "Tập "+en.epName+" • " : "") + "đã xem "+fmtTime(en.time) + (en.duration ? " / "+fmtTime(en.duration) : "");
+  return '<div class="card focusable" data-resume="'+esc(histKey(en.slug, en.si, en.ei))+'" tabindex="-1">'
+    + '<img src="'+esc(imgUrl(en.poster_url||en.thumb_url))+'" alt="" loading="lazy">'
+    + tag
+    + '<span class="cdel focusable" data-del="'+esc(histKey(en.slug, en.si, en.ei))+'" title="Xoá khỏi danh sách xem tiếp">✕</span>'
+    + '<div class="pbar"><i style="width:'+pct+'%"></i></div>'
+    + '<div class="cname">'+esc(en.name)+'</div>'
+    + '<div class="cmeta">'+esc(meta)+'</div></div>';
+}
+function bindContinue(root){
+  var cards = root.querySelectorAll("[data-resume]");
+  for(var i=0;i<cards.length;i++){
+    cards[i].onclick = (function(el){ return function(){
+      var h = loadHist(); var en = h[el.getAttribute("data-resume")];
+      if(en) resumeFromHist(en);
+    }; })(cards[i]);
+  }
+  var dels = root.querySelectorAll("[data-del]");
+  for(var j=0;j<dels.length;j++){
+    dels[j].onclick = (function(el){ return function(e){
+      if(e && e.stopPropagation) e.stopPropagation();
+      removeHistEntry(el.getAttribute("data-del"));
+      loadHome();
+    }; })(dels[j]);
+  }
+}
+document.addEventListener("visibilitychange", function(){ if(document.hidden) recordProgress(); });
+window.addEventListener("beforeunload", function(){ recordProgress(); });
+
+/* ---------- Player ---------- */
+function stopPlayer(){
+  recordProgress();
+  if(state.progressTimer){ clearInterval(state.progressTimer); state.progressTimer = null; }
+  if(state.hls){ try{ state.hls.destroy(); }catch(e){} state.hls=null; }
+  var v=document.getElementById("vid"); if(v){ try{ v.pause(); v.removeAttribute("src"); v.load(); }catch(e){} }
+}
+var fsHideTimer = null;
+function showFsBtn(){
+  var b = document.getElementById("fsBtn"); if(!b) return;
+  b.classList.remove("hiddenbtn");
+  if(fsHideTimer) clearTimeout(fsHideTimer);
+  fsHideTimer = setTimeout(function(){
+    var b2 = document.getElementById("fsBtn"); if(b2) b2.classList.add("hiddenbtn");
+  }, 2000);
+}
+function wireFsBtn(){
+  var b=document.getElementById("fsBtn"); if(!b) return;
+  var wrap=document.getElementById("vwrap");
+  if(wrap){
+    ["pointermove","pointerdown","touchstart"].forEach(function(ev){ wrap.addEventListener(ev, showFsBtn); });
+  }
+  var v=document.getElementById("vid");
+  if(v){
+    v.addEventListener("play", showFsBtn);
+    v.addEventListener("pause", function(){
+      var bb=document.getElementById("fsBtn"); if(bb) bb.classList.remove("hiddenbtn");
+      if(fsHideTimer) clearTimeout(fsHideTimer);
+    });
+  }
+  showFsBtn();
+  b.onclick=function(){
+    if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); return; }
+    var wrap=document.getElementById("vwrap");
+    var v=document.getElementById("vid");
+    var el=wrap||v;
+    if(el && el.requestFullscreen){ try{ el.requestFullscreen(); return; }catch(e){} }
+    if(v && v.webkitEnterFullscreen){ try{ v.webkitEnterFullscreen(); }catch(e){} }
+  };
+}
+document.addEventListener("keydown", function(){ if(state.view==="player") showFsBtn(); });
+function playEpisode(si, ei){
+  var d=state.detail; if(!d) return;
+  recordProgress(); // lưu đoạn đang xem của tập trước khi chuyển tập/quay lại
+  stopPlayerSoft();
+  var server=(d.episodes||[])[si]; if(!server) return;
+  var ep=(server.server_data||[])[ei]; if(!ep) return;
+  state.currentEp={server:si, ep:ei}; state.hlsRetried=false;
+  pushNav({view:"player", slug:(d.movie||{}).slug||state.slug, si:si, ei:ei});
+  show("player"); setStatus("");
+  var movie=d.movie||{};
+  var sec=document.getElementById("player");
+  var html='<h1>'+esc(movie.name||"")+' — '+esc(ep.name||"")+' ('+esc(server.server_name||"")+')</h1>'
+    + '<div class="videowrap" id="vwrap"><video id="vid" controls autoplay playsinline></video><span class="fsbtn focusable" id="fsBtn">⛶</span></div>'
+    + '<div class="prow">'
+    + (ei>0? '<span class="bigbtn focusable" id="prevEp">⏮ Tập trước</span>':"")
+    + (ei<(server.server_data.length-1)? '<span class="bigbtn focusable" id="nextEp">Tập sau ⏭</span>':"")
+    + '<span class="bigbtn focusable" id="embedBtn">Đổi sang player dự phòng</span>'
+    + '<span class="bigbtn focusable" id="dlBtn">⬇ Tải tập này về</span>'
+    + '<span class="bigbtn focusable" id="linkBtn">🔗 Link xem tiếp</span>'
+    + '<span class="bigbtn primary focusable" id="backDetail">← Quay lại chọn tập</span>'
+    + '</div><div class="eps" style="margin-top:18px">';
+  (server.server_data||[]).forEach(function(e2, i2){
+    html+='<span class="epbtn focusable'+(i2===ei?" playing":"")+'" data-ep="'+i2+'">'+esc(e2.name||("Tập "+(i2+1)))+'</span>';
+  });
+  html+='</div>';
+  sec.innerHTML=html;
+  var epsBtns=sec.querySelectorAll(".epbtn");
+  for(var i=0;i<epsBtns.length;i++){
+    epsBtns[i].onclick=(function(el){ return function(){ playEpisode(si, parseInt(el.getAttribute("data-ep"),10)); }; })(epsBtns[i]);
+  }
+  var prev=document.getElementById("prevEp"); if(prev) prev.onclick=function(){ playEpisode(si, ei-1); };
+  var next=document.getElementById("nextEp"); if(next) next.onclick=function(){ playEpisode(si, ei+1); };
+  document.getElementById("backDetail").onclick=function(){ goBack(); };
+  document.getElementById("embedBtn").onclick=function(){ useEmbed(ep); };
+  document.getElementById("dlBtn").onclick=function(){ downloadEpisode(ep, movie); };
+  document.getElementById("linkBtn").onclick=function(){
+    var v=document.getElementById("vid");
+    var t=v ? Math.floor(v.currentTime||0) : 0;
+    var link=window.location.origin+window.location.pathname+"?phim="+encodeURIComponent(movie.slug||state.slug)+"&sv="+si+"&tap="+ei+"&luc="+t;
+    function done(){ setStatus("Đã copy link xem tiếp — mở link này trên điện thoại/TV khác để xem tiếp đúng đoạn này. Gửi cho chính bạn qua Zalo/Messenger là tiện nhất."); }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(link).then(done).catch(function(){ window.prompt("Copy link xem tiếp:", link); }); }
+    else { window.prompt("Copy link xem tiếp:", link); }
+  };
+  startHls(ep);
+  wireFsBtn();
+  // Tua tới đoạn xem dở (từ lịch sử máy này, hoặc từ link xem tiếp của thiết bị khác)
+  var vid=document.getElementById("vid");
+  var res=null;
+  if(pendingLink && pendingLink.slug===(movie.slug||state.slug) && pendingLink.si===si && pendingLink.ei===ei){ res=pendingLink; pendingLink=null; }
+  else { res=getResume(movie.slug||state.slug, si, ei); }
+  if(vid && res && res.time>10){
+    var target=res.time;
+    var doSeek=function(){
+      try{
+        if(vid.duration && target > vid.duration-20){ return; }
+        vid.currentTime=target;
+        setStatus("▶ Đã tua tới đoạn bạn đang xem dở: "+fmtTime(target));
+      }catch(e){}
+    };
+    if(vid.readyState>=1) doSeek(); else vid.addEventListener("loadedmetadata", doSeek, { once:true });
+  }
+  if(vid){
+    vid.addEventListener("pause", recordProgress);
+    vid.addEventListener("ended", function(){ removeHistEntry(histKey(movie.slug||state.slug, si, ei)); });
+  }
+  if(state.progressTimer) clearInterval(state.progressTimer);
+  state.progressTimer=setInterval(recordProgress, 5000);
+  var bv=document.getElementById("backDetail"); if(bv) setFocus(bv);
+}
+function startHls(ep){
+  var video=document.getElementById("vid"); if(!video) return;
+  var raw=ep.link_m3u8;
+  if(!raw){ useEmbed(ep); return; }
+  var url=(useProxy && proxyBase) ? proxied(raw) : raw;
+  function fallback(){
+    // Nếu phát trực tiếp lỗi và đã có proxy mà chưa bật -> thử lại qua proxy 1 lần
+    if (!useProxy && proxyBase && !state.hlsRetried) {
+      state.hlsRetried = true;
+      if (enableProxy()) { setStatus("Link trực tiếp lỗi — đang thử phát qua proxy..."); stopPlayerSoft(); startHls(ep); return; }
+    }
+    useEmbed(ep);
+  }
+  if(window.Hls && Hls.isSupported()){
+    var hls=new Hls({ maxBufferLength:30 });
+    state.hls=hls;
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, function(){ var p=video.play(); if(p&&p.catch) p.catch(function(){}); });
+    hls.on(Hls.Events.ERROR, function(ev, data){ if(data && data.fatal){ fallback(); } });
+  } else if(video.canPlayType("application/vnd.apple.mpegurl")){
+    video.src=url;
+    video.addEventListener("error", fallback, { once:true });
+    var p=video.play(); if(p&&p.catch) p.catch(function(){});
+  } else { fallback(); }
+}
+function stopPlayerSoft(){
+  if(state.hls){ try{ state.hls.destroy(); }catch(e){} state.hls=null; }
+}
+function useEmbed(ep){
+  stopPlayer();
+  var wrap=document.getElementById("vwrap"); if(!wrap) return;
+  if(ep.link_embed){
+    wrap.innerHTML='<iframe class="embed" id="embedFrame" src="'+esc(ep.link_embed)+'" allowfullscreen allow="autoplay; fullscreen"></iframe><span class="fsbtn focusable" id="fsBtn">⛶</span>';
+    wireFsBtn();
+    setStatus("Đang phát bằng player dự phòng.");
+  } else {
+    wrap.innerHTML='<div style="padding:40px;font-size:24px">Tập này không có link phát.</div>';
+  }
+}
+/* ---------- Tải phim về xem offline ---------- */
+var dlState = { running:false, cancel:false };
+function mediaFetch(url, asText){
+  function go(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return asText ? r.text() : r.arrayBuffer(); }); }
+  var u = (useProxy && proxyBase) ? proxied(url) : url;
+  return go(u).catch(function(err){
+    if (proxyBase && !useProxy) return go(proxied(url));
+    throw err;
+  });
+}
+function absUrl(base, rel){ try{ return new URL(rel, base).href; }catch(e){ return rel; } }
+function downloadEpisode(ep, movie){
+  if(dlState.running){ dlState.cancel = true; setStatus("Đang huỷ tải..."); return; }
+  if(!ep.link_m3u8){ setStatus("Tập này không có link video để tải."); return; }
+  dlState.running = true; dlState.cancel = false;
+  var btn = document.getElementById("dlBtn"); if(btn) btn.textContent = "⏹ Bấm để huỷ tải";
+  var masterUrl = ep.link_m3u8;
+  setStatus("Đang chuẩn bị tải... (file tải về dạng .ts — mở bằng app VLC miễn phí khi không có mạng)");
+  mediaFetch(masterUrl, true).then(function(text){
+    if(text.indexOf("#EXT-X-STREAM-INF") >= 0){
+      var lines = text.split(/\r?\n/), best = null, bestBw = -1;
+      for(var i=0;i<lines.length;i++){
+        if(lines[i].indexOf("#EXT-X-STREAM-INF")===0){
+          var bw = parseInt((lines[i].match(/BANDWIDTH=(\d+)/)||[])[1]||"0", 10);
+          var uri = (lines[i+1]||"").trim();
+          if(uri && bw > bestBw){ bestBw = bw; best = uri; }
+        }
+      }
+      if(best){ var vu = absUrl(masterUrl, best); return mediaFetch(vu, true).then(function(t){ return { text:t, url:vu }; }); }
+    }
+    return { text:text, url:masterUrl };
+  }).then(function(pl){
+    var lines = pl.text.split(/\r?\n/);
+    var segs = [], keyUri = null, keyIv = null, method = "NONE", seq = 0;
+    for(var i=0;i<lines.length;i++){
+      var L = lines[i].trim();
+      if(L.indexOf("#EXT-X-MEDIA-SEQUENCE:")===0){ seq = parseInt(L.split(":")[1],10)||0; }
+      else if(L.indexOf("#EXT-X-KEY:")===0){
+        method = (L.match(/METHOD=([A-Z0-9-]+)/)||[])[1]||"NONE";
+        var ku = (L.match(/URI="([^"]+)"/)||[])[1];
+        var iv = (L.match(/IV=0x([0-9a-fA-F]+)/)||[])[1];
+        keyUri = ku ? absUrl(pl.url, ku) : null; keyIv = iv || null;
+      }
+      else if(L && L.charAt(0) !== "#"){ segs.push(absUrl(pl.url, L)); }
+    }
+    if(!segs.length) throw new Error("không thấy phân đoạn video");
+    if(method !== "NONE" && method !== "AES-128") throw new Error("video mã hoá kiểu "+method+" chưa tải được");
+    var keyPromise = Promise.resolve(null);
+    if(method === "AES-128" && keyUri){
+      keyPromise = mediaFetch(keyUri, false).then(function(kb){
+        return crypto.subtle.importKey("raw", kb, { name:"AES-CBC" }, false, ["decrypt"]);
+      });
+    }
+    return keyPromise.then(function(key){
+      var parts = new Array(segs.length);
+      var chain = Promise.resolve();
+      segs.forEach(function(su, idx){
+        chain = chain.then(function(){
+          if(dlState.cancel) throw new Error("__cancel__");
+          return mediaFetch(su, false).then(function(buf){
+            function done(b){ parts[idx] = b; setStatus("Đang tải: "+(idx+1)+"/"+segs.length+" đoạn ("+Math.round((idx+1)/segs.length*100)+"%) — đừng đóng trang."); }
+            if(key){
+              var ivBytes;
+              if(keyIv){ ivBytes = new Uint8Array(keyIv.match(/.{1,2}/g).map(function(x){ return parseInt(x,16); })); }
+              else { ivBytes = new Uint8Array(16); var n = seq + idx; for(var b=15;b>=0 && n>0;b--){ ivBytes[b] = n & 255; n >>= 8; } }
+              return crypto.subtle.decrypt({ name:"AES-CBC", iv:ivBytes }, key, buf).then(done);
+            }
+            done(buf);
+          });
+        });
+      });
+      return chain.then(function(){ return parts; });
+    });
+  }).then(function(parts){
+    var blob = new Blob(parts, { type:"video/mp2t" });
+    var fname = ((movie.name||"phim")+" - "+(ep.name||"tap")).replace(/[\\/:*?"<>|]/g, "").trim()+".ts";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); if(a.parentNode) a.parentNode.removeChild(a); }, 4000);
+    setStatus("✅ Đã tải xong ("+(blob.size/1048576).toFixed(0)+" MB): "+fname+" — khi không có mạng, mở file này bằng app VLC để xem.");
+  }).catch(function(err){
+    if(err && err.message === "__cancel__") setStatus("Đã huỷ tải.");
+    else setStatus("Không tải trực tiếp được: "+((err && err.message)||err)+" — server video có thể chặn tải ngoài trình phát. Bạn vẫn xem online bình thường được.");
+  }).then(function(){
+    dlState.running = false;
+    var btn2 = document.getElementById("dlBtn"); if(btn2) btn2.textContent = "⬇ Tải tập này về";
+  });
+}
+
+function goBack(){
+  if(histDepth>0){ history.back(); return; }
+  if(state.view==="player"){ stopPlayer(); show("detail"); var f=document.querySelector("#detail .epbtn"); if(f) setFocus(f); }
+  else if(state.view==="detail" || state.view==="settings"){ show("home"); buildNav(); if(state.lastFocus) setFocus(state.lastFocus); }
+  else { window.scrollTo(0,0); }
+}
+
+/* ---------- Settings / Proxy ---------- */
+function openSettings(){
+  stopPlayer(); show("settings"); buildNav();
+  var input=document.getElementById("proxyInput");
+  input.value = proxyBase || "";
+  renderProxyState();
+  setStatus("");
+  setFocus(input);
+}
+function renderProxyState(){
+  var el=document.getElementById("proxyState");
+  el.textContent = proxyBase ? ("Trạng thái: "+(useProxy?"ĐANG QUA PROXY":"đã lưu proxy, đang gọi trực tiếp")) : "Chưa có proxy";
+}
+document.getElementById("proxySave").onclick=function(){
+  var v=document.getElementById("proxyInput").value.trim();
+  if(!v){ setStatus("Chưa nhập địa chỉ proxy."); return; }
+  proxyBase=v;
+  try{ localStorage.setItem("phimtv_proxy", v); }catch(e){}
+  enableProxy();
+  renderProxyState();
+  setStatus("Đã lưu proxy và bật chế độ qua proxy. Đang tải lại trang chủ...");
+  loadHome();
+};
+document.getElementById("proxyOff").onclick=function(){
+  useProxy=false;
+  try{ localStorage.setItem("phimtv_useproxy","0"); }catch(e){}
+  renderProxyState();
+  setStatus("Đã tắt proxy — app sẽ gọi trực tiếp nguồn phim.");
+};
+
+/* ---------- Search: gợi ý trực tiếp khi gõ (kèm poster) ---------- */
+var sugBox = document.getElementById("suggest");
+var searchEl = document.getElementById("searchInput");
+var sugTimer = null, sugSeq = 0, sugSuppressed = false;
+
+function closeSuggest(){
+  sugBox.classList.remove("open");
+  sugBox.innerHTML = "";
+}
+function sugMeta(m){
+  var parts = countryNames(m);
+  if (m.year) parts.push(m.year);
+  if (m.quality) parts.push(m.quality);
+  if (m.episode_current) parts.push(m.episode_current);
+  if (m.lang) parts.push(m.lang);
+  return parts.join(" • ");
+}
+function renderSuggest(items){
+  if (!items.length){
+    sugBox.innerHTML = '<div class="sugnote">Không thấy phim phù hợp — nhấn Enter để tìm kỹ hơn.</div>';
+    sugBox.classList.add("open");
+    return;
+  }
+  sugBox.innerHTML = items.map(function(m){
+    return '<div class="sug focusable" data-slug="'+esc(m.slug)+'">'
+      + '<img src="'+esc(imgUrl(m.thumb_url||m.poster_url))+'" alt="" loading="lazy">'
+      + '<div><div class="sname">'+esc(m.name)+'</div>'
+      + (m.origin_name ? '<div class="sorigin">'+esc(m.origin_name)+'</div>' : '')
+      + '<div class="smeta">'+esc(sugMeta(m))+'</div></div></div>';
+  }).join("") + (items.length >= 24 ? '<div class="sugnote">Đang hiện 24 gợi ý — vuốt/cuộn ngay trong khung này để xem tiếp, hoặc nhấn Enter để xem tất cả kết quả.</div>' : "");
+  sugBox.classList.add("open");
+  var sugs = sugBox.querySelectorAll(".sug");
+  for (var i=0;i<sugs.length;i++){
+    sugs[i].onclick = (function(slug){ return function(){ sugSeq++; sugSuppressed = true; closeSuggest(); searchEl.blur(); openDetail(slug); }; })(sugs[i].getAttribute("data-slug"));
+  }
+}
+function fetchSuggest(kw){
+  var seq = ++sugSeq;
+  api("/v1/api/tim-kiem?keyword="+encodeURIComponent(kw)+"&page=1&limit=24").then(function(d){
+    if (seq !== sugSeq || sugSuppressed) return; // đã gõ tiếp hoặc đã Enter/chọn phim, bỏ kết quả cũ
+    if (searchEl.value.trim() !== kw) return;
+    renderSuggest(((d.data&&d.data.items)||[]));
+  }).catch(function(){ if (seq===sugSeq) closeSuggest(); });
+}
+var sbarEl = document.querySelector(".searchbar");
+function syncSearchIcon(){ if(sbarEl) sbarEl.classList.toggle("typing", document.activeElement===searchEl || !!searchEl.value); }
+searchEl.addEventListener("focus", syncSearchIcon);
+searchEl.addEventListener("blur", syncSearchIcon);
+searchEl.addEventListener("input", syncSearchIcon);
+searchEl.addEventListener("input", function(){
+  sugSuppressed = false;
+  var kw = this.value.trim();
+  if (sugTimer) clearTimeout(sugTimer);
+  if (kw.length < 2){ sugSeq++; closeSuggest(); return; }
+  sugTimer = setTimeout(function(){ fetchSuggest(kw); }, 280);
+});
+searchEl.addEventListener("blur", function(){
+  setTimeout(closeSuggest, 200); // chờ click vào gợi ý kịp chạy trước
+});
+document.addEventListener("click", function(e){
+  if (!sugBox.contains(e.target) && e.target !== searchEl) closeSuggest();
+});
+
+/* ---------- Search ---------- */
+searchEl.addEventListener("keydown", function(e){
+  if(e.key==="ArrowDown" && sugBox.classList.contains("open")){
+    var first = sugBox.querySelector(".sug");
+    if (first){ e.preventDefault(); this.blur(); setFocus(first); }
+    return;
+  }
+  if(e.key==="Enter"){
+    var kw=this.value.trim(); if(!kw) return;
+    sugSeq++; sugSuppressed = true;
+    closeSuggest();
+    this.blur(); doSearch(kw);
+  }
+});
+function doSearch(kw){
+  pushNav({view:"home", cat:"search", q:kw});
+  state.stickyHome = false;
+  stopPlayer(); state.category=null; show("home"); setStatus("Đang tìm “"+kw+"”...");
+  api("/v1/api/tim-kiem?keyword="+encodeURIComponent(kw)+"&page=1&limit=24").then(function(d){
+    var items=(d.data&&d.data.items)||[];
+    var home=document.getElementById("home");
+    home.innerHTML='<h2 class="rowtitle">Kết quả tìm: '+esc(kw)+' ('+items.length+')</h2><div class="grid">'+items.map(cardHtml).join("")+'</div>';
+    bindCards(home); setStatus(items.length? "" : "Không tìm thấy phim nào.");
+    var f=home.querySelector(".card"); if(f) setFocus(f);
+  }).catch(function(err){ setStatus("Lỗi tìm kiếm: "+err.message); });
+}
+
+/* ---------- Boot ---------- */
+buildNav();
+replaceNav({view:"home", cat:"home"});
+if (useProxy) setStatus("Đang dùng proxy chống chặn.");
+loadHome();
+/* Deep link: ?phim=<slug> mở trang phim; thêm &sv=&tap=&luc= = link xem tiếp từ thiết bị khác */
+(function(){
+  var qs = new URLSearchParams(window.location.search);
+  var slug = qs.get("phim");
+  if (!slug) return;
+  var tap = qs.get("tap"), luc = parseInt(qs.get("luc")||"0", 10)||0, sv = parseInt(qs.get("sv")||"0", 10)||0;
+  if (tap !== null && tap !== ""){
+    pendingLink = { slug:slug, si:sv, ei:parseInt(tap,10)||0, time:luc };
+    setStatus("Đang mở lại đoạn xem dở từ link xem tiếp...");
+    resumeFromHist({ slug:slug, si:sv, ei:parseInt(tap,10)||0 });
+  } else {
+    setStatus("Đang mở phim từ link...");
+    openDetail(slug);
+  }
+})();
+setTimeout(function(){ var f=document.querySelector("#nav .navbtn"); if(f && !document.querySelector(".focused")) setFocus(f); }, 600);
+</script>
+</body>
+</html>

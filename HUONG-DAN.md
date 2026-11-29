@@ -31,7 +31,7 @@ Cách thử nhanh trong nhà: chạy trên máy Mac bằng lệnh
   thử player dự phòng của KKPhim (nút "Đổi sang player dự phòng").
 - Mục Yêu thích lưu ngay trên thiết bị (localStorage), không cần tài khoản.
 
-## 3. Chống chặn bằng proxy Cloudflare (khi nhà mạng chặn KKPhim)
+## 3. Chống chặn bằng proxy Cloudflare
 
 **Nguyên lý:** file HTML một mình KHÔNG vượt được chặn — vì thiết bị vẫn phải
 gọi tới domain phimapi.com và CDN video, là những domain bị chặn. Muốn vượt,

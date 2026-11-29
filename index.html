@@ -1120,9 +1120,19 @@ function doSearch(kw){
 
 /* ---------- Boot ---------- */
 buildNav();
-replaceNav({view:"home", cat:"home"});
 if (useProxy) setStatus("Đang dùng proxy chống chặn.");
-loadHome();
+var bootDesc = null;
+try{ bootDesc = history.state && history.state.rp; }catch(e){}
+var hasDeepLink = !!new URLSearchParams(window.location.search).get("phim");
+var isPlainHome = !bootDesc || (bootDesc.view==="home" && (!bootDesc.cat || bootDesc.cat==="home"));
+if(!hasDeepLink && !isPlainHome){
+  // Tải lại trang (F5 / reload): khôi phục đúng trang đang xem, không nhảy về trang chủ
+  histDepth = 1;
+  applyNav(bootDesc);
+} else {
+  replaceNav({view:"home", cat:"home"});
+  loadHome();
+}
 /* Deep link: ?phim=<slug> mở trang phim; thêm &sv=&tap=&luc= = link xem tiếp từ thiết bị khác */
 (function(){
   var qs = new URLSearchParams(window.location.search);

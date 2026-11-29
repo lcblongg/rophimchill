@@ -322,6 +322,15 @@ document.addEventListener("keydown", function(e){
   var k = e.key, code = e.keyCode || e.which;
   var tag = (document.activeElement && document.activeElement.tagName) || "";
   if(tag==="INPUT" && k!=="Escape" && code!==461 && code!==10009) return;
+  if(state.view==="player"){
+    if(k==="f" || k==="F"){ toggleFullscreen(); e.preventDefault(); return; }
+    var activeVid = document.activeElement && document.activeElement.id==="vid";
+    if(activeVid) return; // video đang được chọn: nhường Space/mũi tên cho điều khiển có sẵn của video (tua, âm lượng)
+    if((k===" " || k==="Spacebar" || k==="k" || k==="K") && tag!=="BUTTON"){
+      var vv=document.getElementById("vid");
+      if(vv){ if(vv.paused) vv.play(); else vv.pause(); e.preventDefault(); return; }
+    }
+  }
   if(k==="ArrowRight"){ moveFocus("right"); e.preventDefault(); }
   else if(k==="ArrowLeft"){ moveFocus("left"); e.preventDefault(); }
   else if(k==="ArrowDown"){ moveFocus("down"); e.preventDefault(); }
@@ -743,14 +752,15 @@ function wireFsBtn(){
     });
   }
   showFsBtn();
-  b.onclick=function(){
-    if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); return; }
-    var wrap=document.getElementById("vwrap");
-    var v=document.getElementById("vid");
-    var el=wrap||v;
-    if(el && el.requestFullscreen){ try{ el.requestFullscreen(); return; }catch(e){} }
-    if(v && v.webkitEnterFullscreen){ try{ v.webkitEnterFullscreen(); }catch(e){} }
-  };
+  b.onclick = function(){ toggleFullscreen(); };
+}
+function toggleFullscreen(){
+  if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); return; }
+  var wrap=document.getElementById("vwrap");
+  var v=document.getElementById("vid");
+  var el=wrap||v;
+  if(el && el.requestFullscreen){ try{ el.requestFullscreen(); return; }catch(e){} }
+  if(v && v.webkitEnterFullscreen){ try{ v.webkitEnterFullscreen(); }catch(e){} }
 }
 document.addEventListener("keydown", function(){ if(state.view==="player") showFsBtn(); });
 function playEpisode(si, ei){

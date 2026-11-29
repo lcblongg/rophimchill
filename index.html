@@ -196,6 +196,8 @@
 
   .fsbtn { transition:opacity .3s ease; }
   .fsbtn.hiddenbtn { opacity:0; pointer-events:none; }
+
+  #vwrap.fillmode video { object-fit:cover; object-position:50% 40%; }
 </style>
 </head>
 <body>
@@ -735,7 +737,7 @@ function wireFsBtn(){
   // Chỉ hiện nút phóng to riêng ở nơi nút có sẵn của trình duyệt nằm góc trên trái (iPhone/iPad)
   // hoặc trên TV (cần nút để remote bấm). Máy tính/Android đã có nút ở góc dưới phải -> ẩn nút riêng đi tránh trùng.
   var ua = navigator.userAgent || "";
-  var needFs = /iPhone|iPad|iPod/i.test(ua)
+  var needFs = /iPhone|iPad|iPod|Android/i.test(ua)
     || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)
     || /VIDAA|Hisense|SmartTV|SMART-TV|Web0S|Tizen/i.test(ua);
   if(!needFs){ b.style.display="none"; return; }
@@ -762,6 +764,22 @@ function toggleFullscreen(){
   if(el && el.requestFullscreen){ try{ el.requestFullscreen(); return; }catch(e){} }
   if(v && v.webkitEnterFullscreen){ try{ v.webkitEnterFullscreen(); }catch(e){} }
 }
+function toggleFill(){
+  var wrap=document.getElementById("vwrap"); if(!wrap) return;
+  var on = wrap.classList.toggle("fillmode");
+  setStatus(on ? "Đã lấp đầy màn hình — chạm 2 lần vào phim để quay lại vừa khung." : "Đã về chế độ vừa khung hình.");
+}
+document.addEventListener("fullscreenchange", function(){
+  var wrap=document.getElementById("vwrap");
+  var v=document.getElementById("vid");
+  if(!document.fullscreenElement || !wrap || !v) return;
+  var sa = window.innerWidth/Math.max(1,window.innerHeight);
+  var va = (v.videoWidth && v.videoHeight) ? v.videoWidth/v.videoHeight : 16/9;
+  if(sa > va + 0.05 && !wrap.classList.contains("fillmode")){
+    wrap.classList.add("fillmode");
+    setStatus("Đã tự lấp đầy màn hình cho đỡ trống — chạm 2 lần vào phim để về vừa khung nếu thấy bị cắt hình.");
+  }
+});
 document.addEventListener("keydown", function(){ if(state.view==="player") showFsBtn(); });
 function playEpisode(si, ei){
   var d=state.detail; if(!d) return;
@@ -808,6 +826,16 @@ function playEpisode(si, ei){
   };
   startHls(ep);
   wireFsBtn();
+  var vwrapEl=document.getElementById("vwrap");
+  if(vwrapEl){
+    vwrapEl.addEventListener("dblclick", function(e){ if(e.target.id!=="fsBtn") toggleFill(); });
+    var lastTap=0;
+    vwrapEl.addEventListener("touchend", function(e){
+      if(e.target.id==="fsBtn") return;
+      var now=Date.now();
+      if(now-lastTap<320){ toggleFill(); lastTap=0; } else { lastTap=now; }
+    });
+  }
   // Tua tới đoạn xem dở (từ lịch sử máy này, hoặc từ link xem tiếp của thiết bị khác)
   var vid=document.getElementById("vid");
   var res=null;

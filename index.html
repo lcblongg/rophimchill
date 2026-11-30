@@ -327,7 +327,18 @@ document.addEventListener("keydown", function(e){
   if(state.view==="player"){
     if(k==="f" || k==="F"){ toggleFullscreen(); e.preventDefault(); return; }
     var activeVid = document.activeElement && document.activeElement.id==="vid";
-    if(activeVid) return; // video đang được chọn: nhường Space/mũi tên cho điều khiển có sẵn của video (tua, âm lượng)
+    var vidEl = document.getElementById("vid");
+    var fcs = document.querySelector(".focused");
+    var onBtns = !!(fcs && fcs!==vidEl && isNavZone(fcs));
+    if(vidEl && (activeVid || !onBtns) && (k==="ArrowLeft" || k==="ArrowRight" || k==="ArrowUp" || k==="ArrowDown")){
+      var t = vidEl.currentTime || 0;
+      if(k==="ArrowLeft"){ vidEl.currentTime = Math.max(0, t-10); setStatus("⏪ Tua lại 10 giây — " + fmtT(vidEl.currentTime) + " / " + fmtT(vidEl.duration)); }
+      else if(k==="ArrowRight"){ var dur = vidEl.duration || 0; vidEl.currentTime = dur ? Math.min(Math.max(0, dur-0.5), t+10) : t+10; setStatus("⏩ Tua tới 10 giây — " + fmtT(vidEl.currentTime) + " / " + fmtT(dur)); }
+      else if(k==="ArrowUp"){ vidEl.volume = Math.min(1, (vidEl.volume || 0) + 0.1); setStatus("🔊 Âm lượng " + Math.round(vidEl.volume*100) + "%"); }
+      else { vidEl.volume = Math.max(0, (vidEl.volume || 0) - 0.1); setStatus("🔉 Âm lượng " + Math.round(vidEl.volume*100) + "%"); }
+      e.preventDefault(); return;
+    }
+    if(activeVid) return; // video đang được chọn: nhường Space cho điều khiển có sẵn của video
     if((k===" " || k==="Spacebar" || k==="k" || k==="K") && tag!=="BUTTON"){
       var vv=document.getElementById("vid");
       if(vv){ if(vv.paused) vv.play(); else vv.pause(); e.preventDefault(); return; }
@@ -763,6 +774,15 @@ function toggleFullscreen(){
   var el=wrap||v;
   if(el && el.requestFullscreen){ try{ el.requestFullscreen(); return; }catch(e){} }
   if(v && v.webkitEnterFullscreen){ try{ v.webkitEnterFullscreen(); }catch(e){} }
+}
+function fmtT(s){ s=Math.max(0,Math.floor(s||0)); var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), x=s%60; return (h? h+":" : "") + (h && m<10 ? "0" : "") + m + ":" + (x<10 ? "0" : "") + x; }
+function isNavZone(el){
+  while(el && el!==document.body){
+    if(el.id==="nav") return true;
+    if(el.classList && (el.classList.contains("eps") || el.classList.contains("prow"))) return true;
+    el = el.parentNode;
+  }
+  return false;
 }
 function toggleFill(){
   var wrap=document.getElementById("vwrap"); if(!wrap) return;

@@ -325,12 +325,13 @@ document.addEventListener("keydown", function(e){
   var tag = (document.activeElement && document.activeElement.tagName) || "";
   if(tag==="INPUT" && k!=="Escape" && code!==461 && code!==10009) return;
   if(state.view==="player"){
-    if(k==="f" || k==="F"){ toggleFullscreen(); e.preventDefault(); return; }
+    if(k==="f" || k==="F"){ if(!e.repeat) toggleFullscreen(); e.preventDefault(); return; }
     var activeVid = document.activeElement && document.activeElement.id==="vid";
     var vidEl = document.getElementById("vid");
     var fcs = document.querySelector(".focused");
     var onBtns = !!(fcs && fcs!==vidEl && isNavZone(fcs));
     if(vidEl && (activeVid || !onBtns) && (k==="ArrowLeft" || k==="ArrowRight" || k==="ArrowUp" || k==="ArrowDown")){
+      if(e.repeat){ e.preventDefault(); return; } // giữ phím lâu = vẫn chỉ 1 bước, không cho phím tự lặp dồn thành vài phút
       var t = vidEl.currentTime || 0;
       if(k==="ArrowLeft"){ vidEl.currentTime = Math.max(0, t-10); setStatus("⏪ Tua lại 10 giây — " + fmtT(vidEl.currentTime) + " / " + fmtT(vidEl.duration)); }
       else if(k==="ArrowRight"){ var dur = vidEl.duration || 0; vidEl.currentTime = dur ? Math.min(Math.max(0, dur-0.5), t+10) : t+10; setStatus("⏩ Tua tới 10 giây — " + fmtT(vidEl.currentTime) + " / " + fmtT(dur)); }

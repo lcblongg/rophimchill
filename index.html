@@ -199,6 +199,34 @@
   .fsbtn.hiddenbtn { opacity:0; pointer-events:none; }
 
   #vwrap.fillmode video { object-fit:cover; object-position:50% 100%; }
+
+  /* ===== Thanh điều khiển player kiểu YouTube ===== */
+  .ctl { position:absolute; left:0; right:0; bottom:0; padding:30px 14px 10px; background:linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0)); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:6; }
+  #vwrap.showctl .ctl, #vwrap.paused .ctl, #vwrap:hover .ctl { opacity:1; pointer-events:auto; }
+  #vwrap.playing:not(.showctl):not(:hover) { cursor:none; }
+  .ptrack { position:relative; height:6px; border-radius:99px; background:rgba(255,255,255,.28); cursor:pointer; }
+  .pbuf { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:rgba(255,255,255,.35); }
+  .pfill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:linear-gradient(90deg, #ffc44d, #ff9d1c); }
+  .pknob { position:absolute; top:50%; left:0; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#ffb02e; box-shadow:0 1px 6px rgba(0,0,0,.6); }
+  .crow { display:flex; align-items:center; gap:4px; margin-top:8px; }
+  .cbtn { color:#fff; font-size:19px; line-height:1; padding:8px 9px; border-radius:10px; cursor:pointer; user-select:none; -webkit-user-select:none; }
+  .cbtn:hover { background:rgba(255,255,255,.16); }
+  .cbtn i { font-style:normal; font-size:11px; margin-left:1px; }
+  .cbtn.flashbtn { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; }
+  .time { color:#eef1fa; font-size:14px; margin-left:8px; white-space:nowrap; }
+  .vol { width:72px; margin-left:2px; accent-color:#ffb02e; }
+  .sp { flex:1; }
+  .bigplay { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76px; height:76px; border-radius:50%; background:rgba(10,12,20,.55); border:1px solid rgba(255,255,255,.35); color:#fff; font-size:30px; display:none; align-items:center; justify-content:center; cursor:pointer; z-index:5; }
+  #vwrap.paused .bigplay { display:flex; }
+  .setmenu { position:absolute; right:12px; bottom:86px; width:308px; max-width:86%; max-height:64%; overflow-y:auto; background:rgba(16,19,32,.94); border:1px solid rgba(255,255,255,.16); border-radius:16px; padding:14px 16px; display:none; z-index:7; }
+  .setmenu.open { display:block; }
+  .setgrp { margin-bottom:12px; }
+  .setgrp:last-child { margin-bottom:2px; }
+  .setlab { font-size:14px; color:#9aa5c7; margin-bottom:7px; }
+  .setopts { display:flex; flex-wrap:wrap; gap:7px; }
+  .opt { font-size:14px; color:#e8ecf8; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.15); padding:6px 11px; border-radius:99px; cursor:pointer; }
+  .opt.on { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; }
+  @media (max-width: 700px) { .vol { display:none; } .time { font-size:12px; } .cbtn { font-size:17px; padding:7px 7px; } }
 </style>
 </head>
 <body>
@@ -331,7 +359,9 @@ document.addEventListener("keydown", function(e){
     var vidEl = document.getElementById("vid");
     var fcs = document.querySelector(".focused");
     var onBtns = !!(fcs && fcs!==vidEl && isNavZone(fcs));
-    if(vidEl && (activeVid || !onBtns) && (k==="ArrowLeft" || k==="ArrowRight" || k==="ArrowUp" || k==="ArrowDown")){
+    var isSeekKey = (k==="ArrowLeft" || k==="ArrowRight");
+    var isVolKey = (k==="ArrowUp" || k==="ArrowDown");
+    if(vidEl && (activeVid || !onBtns) && (isSeekKey || (isVolKey && (activeVid || !fcs)))){
       if(e.repeat){ e.preventDefault(); return; } // giữ phím lâu = vẫn chỉ 1 bước, không cho phím tự lặp dồn thành vài phút
       if(k==="ArrowLeft"){ seekBy(-10); }
       else if(k==="ArrowRight"){ seekBy(10); }
@@ -735,38 +765,193 @@ function stopPlayer(){
   if(state.hls){ try{ state.hls.destroy(); }catch(e){} state.hls=null; }
   var v=document.getElementById("vid"); if(v){ try{ v.pause(); v.removeAttribute("src"); v.load(); }catch(e){} }
 }
-var fsHideTimer = null;
-function showFsBtn(){
-  var b = document.getElementById("fsBtn"); if(!b) return;
-  b.classList.remove("hiddenbtn");
-  if(fsHideTimer) clearTimeout(fsHideTimer);
-  fsHideTimer = setTimeout(function(){
-    var b2 = document.getElementById("fsBtn"); if(b2) b2.classList.add("hiddenbtn");
-  }, 2000);
-}
-function wireFsBtn(){
-  var b=document.getElementById("fsBtn"); if(!b) return;
-  // Chỉ hiện nút phóng to riêng ở nơi nút có sẵn của trình duyệt nằm góc trên trái (iPhone/iPad)
-  // hoặc trên TV (cần nút để remote bấm). Máy tính/Android đã có nút ở góc dưới phải -> ẩn nút riêng đi tránh trùng.
-  var ua = navigator.userAgent || "";
-  var needFs = /iPhone|iPad|iPod|Android/i.test(ua)
-    || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1)
-    || /VIDAA|Hisense|SmartTV|SMART-TV|Web0S|Tizen/i.test(ua);
-  if(!needFs){ b.style.display="none"; return; }
-  var wrap=document.getElementById("vwrap");
-  if(wrap){
-    ["pointermove","pointerdown","touchstart"].forEach(function(ev){ wrap.addEventListener(ev, showFsBtn); });
-  }
+var ctlHideTimer = null;
+var lastTouchEnd = 0;
+function showControls(){
+  var wrap=document.getElementById("vwrap"); if(!wrap) return;
+  wrap.classList.add("showctl");
+  if(ctlHideTimer) clearTimeout(ctlHideTimer);
   var v=document.getElementById("vid");
-  if(v){
-    v.addEventListener("play", showFsBtn);
-    v.addEventListener("pause", function(){
-      var bb=document.getElementById("fsBtn"); if(bb) bb.classList.remove("hiddenbtn");
-      if(fsHideTimer) clearTimeout(fsHideTimer);
-    });
+  if(v && !v.paused){
+    ctlHideTimer = setTimeout(function(){
+      var w2=document.getElementById("vwrap"); if(w2) w2.classList.remove("showctl");
+      var m=document.getElementById("setMenu"); if(m) m.classList.remove("open");
+    }, 2800);
   }
-  showFsBtn();
-  b.onclick = function(){ toggleFullscreen(); };
+}
+function inCtl(el){
+  while(el && el!==document.body){
+    if(el.id==="ctl" || el.id==="bigPlay") return true;
+    el = el.parentNode;
+  }
+  return false;
+}
+function updateProgress(){
+  var v=document.getElementById("vid"); if(!v) return;
+  var dur=v.duration||0, t=v.currentTime||0;
+  var pct = dur ? (t/dur*100) : 0;
+  var f=document.getElementById("pFill"); if(f) f.style.width=pct+"%";
+  var kn=document.getElementById("pKnob"); if(kn) kn.style.left=pct+"%";
+  var lb=document.getElementById("timeLbl"); if(lb) lb.textContent=fmtT(t)+" / "+fmtT(dur);
+  var buf=document.getElementById("pBuf");
+  if(buf && dur && v.buffered && v.buffered.length){
+    try{ buf.style.width=(v.buffered.end(v.buffered.length-1)/dur*100)+"%"; }catch(e){}
+  }
+}
+function togglePlay(){
+  var v=document.getElementById("vid"); if(!v) return;
+  if(v.paused){ var p=v.play(); if(p&&p.catch) p.catch(function(){}); } else { v.pause(); }
+}
+function buildSetMenu(){
+  var m=document.getElementById("setMenu"); if(!m) return;
+  var v=document.getElementById("vid");
+  var wrap=document.getElementById("vwrap");
+  var html="";
+  var speeds=[0.5,0.75,1,1.25,1.5,2];
+  html+='<div class="setgrp"><div class="setlab">Tốc độ phát</div><div class="setopts">';
+  for(var i=0;i<speeds.length;i++){
+    html+='<span class="opt'+(v && v.playbackRate===speeds[i] ? " on":"")+'" data-kind="speed" data-val="'+speeds[i]+'">'+speeds[i]+'×</span>';
+  }
+  html+='</div></div>';
+  html+='<div class="setgrp"><div class="setlab">Tỷ lệ khung hình</div><div class="setopts">';
+  var fill = !!(wrap && wrap.classList.contains("fillmode"));
+  html+='<span class="opt'+(!fill ? " on":"")+'" data-kind="aspect" data-val="fit">Mặc định</span>';
+  html+='<span class="opt'+(fill ? " on":"")+'" data-kind="aspect" data-val="fill">Lấp đầy</span>';
+  html+='</div></div>';
+  html+='<div class="setgrp"><div class="setlab">Chất lượng</div><div class="setopts">';
+  if(state.hls && state.hls.levels && state.hls.levels.length>1){
+    var auto = state.hls.autoLevelEnabled || state.hls.currentLevel<0;
+    html+='<span class="opt'+(auto ? " on":"")+'" data-kind="quality" data-val="-1">Tự động</span>';
+    for(var q=0;q<state.hls.levels.length;q++){
+      var lv=state.hls.levels[q];
+      html+='<span class="opt'+(!auto && state.hls.currentLevel===q ? " on":"")+'" data-kind="quality" data-val="'+q+'">'+(lv.height ? lv.height+"p" : ("Mức "+(q+1)))+'</span>';
+    }
+  } else {
+    html+='<span class="opt on">Tự động</span>';
+  }
+  html+='</div></div>';
+  var servers=(state.detail && state.detail.episodes)||[];
+  if(servers.length>1){
+    html+='<div class="setgrp"><div class="setlab">Máy chủ</div><div class="setopts">';
+    for(var s=0;s<servers.length;s++){
+      html+='<span class="opt'+(state.currentEp && state.currentEp.server===s ? " on":"")+'" data-kind="server" data-val="'+s+'">'+esc(servers[s].server_name||("Server "+(s+1)))+'</span>';
+    }
+    html+='</div></div>';
+  }
+  m.innerHTML=html;
+  var opts=m.querySelectorAll(".opt[data-kind]");
+  for(var k=0;k<opts.length;k++){
+    opts[k].onclick=(function(el){ return function(){ applySetting(el.getAttribute("data-kind"), el.getAttribute("data-val")); }; })(opts[k]);
+  }
+}
+function applySetting(kind, val){
+  var v=document.getElementById("vid");
+  var wrap=document.getElementById("vwrap");
+  if(kind==="speed" && v){ v.playbackRate=parseFloat(val); buildSetMenu(); }
+  else if(kind==="aspect" && wrap){
+    if(val==="fill"){ wrap.classList.add("fillmode"); setStatus("Đã lấp đầy màn hình."); }
+    else { wrap.classList.remove("fillmode"); setStatus("Đã về tỷ lệ mặc định."); }
+    buildSetMenu();
+  }
+  else if(kind==="quality" && state.hls){
+    state.hls.currentLevel=parseInt(val,10);
+    setStatus(val==="-1" ? "Chất lượng: tự động." : "Đã đổi chất lượng.");
+    buildSetMenu();
+  }
+  else if(kind==="server"){
+    var si=parseInt(val,10);
+    if(state.currentEp && si!==state.currentEp.server){
+      var servers=(state.detail && state.detail.episodes)||[];
+      var ei=Math.min(state.currentEp.ep, ((servers[si]||{}).server_data||[]).length-1);
+      if(ei<0) ei=0;
+      var t=v ? Math.floor(v.currentTime||0) : 0;
+      pendingLink={ slug:((state.detail||{}).movie||{}).slug||state.slug, si:si, ei:ei, time:t };
+      var mm=document.getElementById("setMenu"); if(mm) mm.classList.remove("open");
+      playEpisode(si, ei);
+    }
+  }
+}
+function wireControls(){
+  var wrap=document.getElementById("vwrap"); if(!wrap) return;
+  var v=document.getElementById("vid"); if(!v) return;
+  wrap.classList.add("paused");
+  ["pointermove","pointerdown","touchstart"].forEach(function(ev){ wrap.addEventListener(ev, showControls); });
+  var playBtn=document.getElementById("playBtn");
+  var bigPlay=document.getElementById("bigPlay");
+  if(playBtn) playBtn.onclick=function(){ togglePlay(); };
+  if(bigPlay) bigPlay.onclick=function(){ togglePlay(); };
+  v.addEventListener("click", function(){
+    if(Date.now()-lastTouchEnd<600) return; // chạm trên mobile: 1 chạm chỉ hiện thanh điều khiển, không dừng/phát
+    try{ v.focus(); }catch(e){}
+    togglePlay();
+  });
+  v.addEventListener("play", function(){
+    wrap.classList.add("playing"); wrap.classList.remove("paused");
+    if(playBtn) playBtn.textContent="⏸";
+    showControls();
+  });
+  v.addEventListener("pause", function(){
+    wrap.classList.remove("playing"); wrap.classList.add("paused");
+    if(playBtn) playBtn.textContent="▶";
+    showControls();
+  });
+  v.addEventListener("timeupdate", updateProgress);
+  v.addEventListener("loadedmetadata", updateProgress);
+  v.addEventListener("progress", updateProgress);
+  var sb=document.getElementById("seekBack"); if(sb) sb.onclick=function(){ seekBy(-10); };
+  var sf=document.getElementById("seekFwd"); if(sf) sf.onclick=function(){ seekBy(10); };
+  var muteBtn=document.getElementById("muteBtn");
+  var vol=document.getElementById("volSlider");
+  function syncVol(){
+    if(muteBtn) muteBtn.textContent = (v.muted || v.volume===0) ? "🔇" : "🔊";
+    if(vol) vol.value = v.muted ? 0 : Math.round((v.volume||0)*100);
+  }
+  if(muteBtn) muteBtn.onclick=function(){ v.muted=!v.muted; syncVol(); };
+  if(vol) vol.addEventListener("input", function(){ v.volume=(vol.value||0)/100; if(v.volume>0) v.muted=false; syncVol(); });
+  v.addEventListener("volumechange", syncVol);
+  syncVol();
+  var fsb=document.getElementById("fsBtn2"); if(fsb) fsb.onclick=function(){ toggleFullscreen(); };
+  var pip=document.getElementById("pipBtn");
+  if(pip){
+    if(document.pictureInPictureEnabled && v.requestPictureInPicture){
+      pip.onclick=function(){
+        try{
+          if(document.pictureInPictureElement){ document.exitPictureInPicture(); }
+          else { var pr=v.requestPictureInPicture(); if(pr&&pr.catch) pr.catch(function(){}); }
+        }catch(e){}
+      };
+    } else { pip.style.display="none"; }
+  }
+  var setBtn=document.getElementById("setBtn");
+  var setMenu=document.getElementById("setMenu");
+  if(setBtn && setMenu){
+    setBtn.onclick=function(){
+      if(setMenu.classList.contains("open")){ setMenu.classList.remove("open"); }
+      else { buildSetMenu(); setMenu.classList.add("open"); showControls(); }
+    };
+  }
+  var track=document.getElementById("pTrack");
+  if(track){
+    var scrubbing=false;
+    function scrubTo(clientX){
+      var dur=v.duration||0; if(!dur) return;
+      var r=track.getBoundingClientRect();
+      var frac=(clientX-r.left)/Math.max(1,r.width);
+      if(frac<0) frac=0; if(frac>1) frac=1;
+      v.currentTime=frac*dur;
+      updateProgress();
+    }
+    track.addEventListener("pointerdown", function(e){
+      scrubbing=true;
+      try{ track.setPointerCapture(e.pointerId); }catch(err){}
+      scrubTo(e.clientX);
+    });
+    track.addEventListener("pointermove", function(e){ if(scrubbing) scrubTo(e.clientX); });
+    track.addEventListener("pointerup", function(){ scrubbing=false; });
+    track.addEventListener("pointercancel", function(){ scrubbing=false; });
+    track.addEventListener("click", function(e){ scrubTo(e.clientX); });
+  }
+  showControls();
 }
 function toggleFullscreen(){
   if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); return; }
@@ -792,7 +977,7 @@ function seekBy(sec){
 function isNavZone(el){
   while(el && el!==document.body){
     if(el.id==="nav") return true;
-    if(el.classList && (el.classList.contains("eps") || el.classList.contains("prow"))) return true;
+    if(el.classList && el.classList.contains("eps")) return true;
     el = el.parentNode;
   }
   return false;
@@ -813,7 +998,7 @@ document.addEventListener("fullscreenchange", function(){
     setStatus("Đã tự lấp đầy màn hình cho đỡ trống — chạm 2 lần vào phim để về vừa khung nếu thấy bị cắt hình.");
   }
 });
-document.addEventListener("keydown", function(){ if(state.view==="player") showFsBtn(); });
+document.addEventListener("keydown", function(){ if(state.view==="player") showControls(); });
 function playEpisode(si, ei){
   var d=state.detail; if(!d) return;
   recordProgress(); // lưu đoạn đang xem của tập trước khi chuyển tập/quay lại
@@ -826,10 +1011,25 @@ function playEpisode(si, ei){
   var movie=d.movie||{};
   var sec=document.getElementById("player");
   var html='<h1>'+esc(movie.name||"")+' — '+esc(ep.name||"")+' ('+esc(server.server_name||"")+')</h1>'
-    + '<div class="videowrap" id="vwrap"><video id="vid" controls autoplay playsinline></video><span class="fsbtn focusable" id="fsBtn">⛶</span></div>'
+    + '<div class="videowrap" id="vwrap"><video id="vid" autoplay playsinline tabindex="-1"></video>'
+    + '<div class="bigplay" id="bigPlay">▶</div>'
+    + '<div class="ctl" id="ctl">'
+    + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
+    + '<div class="crow">'
+    + '<span class="cbtn focusable" id="playBtn">▶</span>'
+    + '<span class="cbtn focusable" id="seekBack">⟲<i>10</i></span>'
+    + '<span class="cbtn focusable" id="seekFwd">⟳<i>10</i></span>'
+    + '<span class="cbtn" id="muteBtn">🔊</span>'
+    + '<input type="range" class="vol focusable" id="volSlider" min="0" max="100" value="100">'
+    + '<span class="time" id="timeLbl">0:00 / 0:00</span>'
+    + '<span class="sp"></span>'
+    + '<span class="cbtn" id="pipBtn">❐</span>'
+    + '<span class="cbtn focusable" id="setBtn">⚙</span>'
+    + '<span class="cbtn focusable" id="fsBtn2">⛶</span>'
+    + '</div>'
+    + '<div class="setmenu" id="setMenu"></div>'
+    + '</div></div>'
     + '<div class="prow">'
-    + '<span class="bigbtn focusable" id="seekBack">⏪ Lùi 10s</span>'
-    + '<span class="bigbtn focusable" id="seekFwd">Tua 10s ⏩</span>'
     + (ei>0? '<span class="bigbtn focusable" id="prevEp">⏮ Tập trước</span>':"")
     + (ei<(server.server_data.length-1)? '<span class="bigbtn focusable" id="nextEp">Tập sau ⏭</span>':"")
     + '<span class="bigbtn focusable" id="embedBtn">Đổi sang player dự phòng</span>'
@@ -849,8 +1049,6 @@ function playEpisode(si, ei){
   var prev=document.getElementById("prevEp"); if(prev) prev.onclick=function(){ playEpisode(si, ei-1); };
   var next=document.getElementById("nextEp"); if(next) next.onclick=function(){ playEpisode(si, ei+1); };
   document.getElementById("backDetail").onclick=function(){ goBack(); };
-  document.getElementById("seekBack").onclick=function(){ seekBy(-10); };
-  document.getElementById("seekFwd").onclick=function(){ seekBy(10); };
   document.getElementById("embedBtn").onclick=function(){ useEmbed(ep); };
   document.getElementById("dlBtn").onclick=function(){ downloadEpisode(ep, movie); };
   document.getElementById("linkBtn").onclick=function(){
@@ -862,14 +1060,14 @@ function playEpisode(si, ei){
     else { window.prompt("Copy link xem tiếp:", link); }
   };
   startHls(ep);
-  wireFsBtn();
+  wireControls();
   var vwrapEl=document.getElementById("vwrap");
   if(vwrapEl){
-    vwrapEl.addEventListener("dblclick", function(e){ if(e.target.id!=="fsBtn") toggleFill(); });
+    vwrapEl.addEventListener("dblclick", function(e){ if(!inCtl(e.target)) toggleFill(); });
     var lastTap=0;
     vwrapEl.addEventListener("touchend", function(e){
-      if(e.target.id==="fsBtn") return;
-      var now=Date.now();
+      if(inCtl(e.target)) return;
+      var now=Date.now(); lastTouchEnd=now;
       if(now-lastTap<320){ toggleFill(); lastTap=0; } else { lastTap=now; }
     });
   }
@@ -930,10 +1128,7 @@ function useEmbed(ep){
   stopPlayer();
   var wrap=document.getElementById("vwrap"); if(!wrap) return;
   if(ep.link_embed){
-    wrap.innerHTML='<iframe class="embed" id="embedFrame" src="'+esc(ep.link_embed)+'" allowfullscreen allow="autoplay; fullscreen"></iframe><span class="fsbtn focusable" id="fsBtn">⛶</span>';
-    wireFsBtn();
-    var sb=document.getElementById("seekBack"); if(sb) sb.style.display="none";
-    var sf=document.getElementById("seekFwd"); if(sf) sf.style.display="none";
+    wrap.innerHTML='<iframe class="embed" id="embedFrame" src="'+esc(ep.link_embed)+'" allowfullscreen allow="autoplay; fullscreen"></iframe>';
     setStatus("Đang phát bằng player dự phòng.");
   } else {
     wrap.innerHTML='<div style="padding:40px;font-size:24px">Tập này không có link phát.</div>';

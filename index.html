@@ -200,32 +200,33 @@
 
   #vwrap.fillmode video { object-fit:cover; object-position:50% 100%; }
 
-  /* ===== Thanh điều khiển player kiểu YouTube ===== */
-  .ctl { position:absolute; left:0; right:0; bottom:0; padding:30px 14px 10px; background:linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0)); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:6; }
+  /* ===== Thanh điều khiển player kiểu YouTube / KKPhim ===== */
+  .ctl { position:absolute; left:0; right:0; bottom:0; padding:12px 12px 8px; background:linear-gradient(to top, rgba(0,0,0,.96) 0%, rgba(0,0,0,.96) 72%, rgba(0,0,0,0)); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:6; }
   #vwrap.showctl .ctl, #vwrap.paused .ctl, #vwrap:hover .ctl { opacity:1; pointer-events:auto; }
   #vwrap.playing:not(.showctl):not(:hover) { cursor:none; }
-  .ptrack { position:relative; height:6px; border-radius:99px; background:rgba(255,255,255,.28); cursor:pointer; }
+  .ptrack { position:relative; height:4px; border-radius:99px; background:rgba(255,255,255,.28); cursor:pointer; }
+  .ptrack:hover, .ptrack:active { height:6px; }
   .pbuf { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:rgba(255,255,255,.35); }
-  .pfill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:linear-gradient(90deg, #ffc44d, #ff9d1c); }
-  .pknob { position:absolute; top:50%; left:0; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; background:#ffb02e; box-shadow:0 1px 6px rgba(0,0,0,.6); }
-  .crow { display:flex; align-items:center; gap:4px; margin-top:8px; }
-  .cbtn { color:#fff; font-size:19px; line-height:1; padding:8px 9px; border-radius:10px; cursor:pointer; user-select:none; -webkit-user-select:none; }
+  .pfill { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:#ff2e63; }
+  .pknob { display:none; position:absolute; top:50%; left:0; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:#ff2e63; box-shadow:0 1px 6px rgba(0,0,0,.6); }
+  .crow { display:flex; align-items:center; gap:2px; margin-top:6px; }
+  .cbtn { color:#fff; font-size:20px; line-height:1; padding:8px 9px; border-radius:10px; cursor:pointer; user-select:none; -webkit-user-select:none; }
   .cbtn:hover { background:rgba(255,255,255,.16); }
   .cbtn i { font-style:normal; font-size:11px; margin-left:1px; }
-  .cbtn.flashbtn { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; }
-  .time { color:#eef1fa; font-size:14px; margin-left:8px; white-space:nowrap; }
-  .vol { width:72px; margin-left:2px; accent-color:#ffb02e; }
+  .cbtn.flashbtn { background:#ff2e63; color:#fff; }
+  .time { color:#fff; font-size:14px; margin-left:8px; white-space:nowrap; }
+  .vol { width:72px; margin-left:2px; accent-color:#ff2e63; }
   .sp { flex:1; }
-  .bigplay { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:76px; height:76px; border-radius:50%; background:rgba(10,12,20,.55); border:1px solid rgba(255,255,255,.35); color:#fff; font-size:30px; display:none; align-items:center; justify-content:center; cursor:pointer; z-index:5; }
+  .bigplay { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:88px; height:88px; border-radius:50%; background:rgba(255,255,255,.88); border:0; color:#111; font-size:32px; display:none; align-items:center; justify-content:center; cursor:pointer; z-index:5; box-shadow:0 10px 30px rgba(0,0,0,.45); }
   #vwrap.paused .bigplay { display:flex; }
-  .setmenu { position:absolute; right:12px; bottom:86px; width:308px; max-width:86%; max-height:64%; overflow-y:auto; background:rgba(16,19,32,.94); border:1px solid rgba(255,255,255,.16); border-radius:16px; padding:14px 16px; display:none; z-index:7; }
+  .setmenu { position:absolute; right:12px; bottom:86px; width:340px; max-width:88%; max-height:64%; overflow-y:auto; background:rgba(0,0,0,.94); border:1px solid rgba(255,255,255,.14); border-radius:14px; padding:10px 14px 12px; display:none; z-index:7; }
   .setmenu.open { display:block; }
   .setgrp { margin-bottom:12px; }
   .setgrp:last-child { margin-bottom:2px; }
-  .setlab { font-size:14px; color:#9aa5c7; margin-bottom:7px; }
+  .setlab { font-size:15px; font-weight:bold; color:#fff; margin-bottom:7px; }
   .setopts { display:flex; flex-wrap:wrap; gap:7px; }
   .opt { font-size:14px; color:#e8ecf8; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.15); padding:6px 11px; border-radius:99px; cursor:pointer; }
-  .opt.on { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; }
+  .opt.on { background:#ff2e63; border-color:#ff2e63; color:#fff; font-weight:bold; }
   @media (max-width: 700px) { .vol { display:none; } .time { font-size:12px; } .cbtn { font-size:17px; padding:7px 7px; } }
 </style>
 </head>
@@ -808,17 +809,17 @@ function buildSetMenu(){
   var wrap=document.getElementById("vwrap");
   var html="";
   var speeds=[0.5,0.75,1,1.25,1.5,2];
-  html+='<div class="setgrp"><div class="setlab">Tốc độ phát</div><div class="setopts">';
+  html+='<div class="setgrp"><div class="setlab">⏱ Tốc độ phát</div><div class="setopts">';
   for(var i=0;i<speeds.length;i++){
     html+='<span class="opt'+(v && v.playbackRate===speeds[i] ? " on":"")+'" data-kind="speed" data-val="'+speeds[i]+'">'+speeds[i]+'×</span>';
   }
   html+='</div></div>';
-  html+='<div class="setgrp"><div class="setlab">Tỷ lệ khung hình</div><div class="setopts">';
+  html+='<div class="setgrp"><div class="setlab">⬌ Tỷ lệ khung hình</div><div class="setopts">';
   var fill = !!(wrap && wrap.classList.contains("fillmode"));
   html+='<span class="opt'+(!fill ? " on":"")+'" data-kind="aspect" data-val="fit">Mặc định</span>';
   html+='<span class="opt'+(fill ? " on":"")+'" data-kind="aspect" data-val="fill">Lấp đầy</span>';
   html+='</div></div>';
-  html+='<div class="setgrp"><div class="setlab">Chất lượng</div><div class="setopts">';
+  html+='<div class="setgrp"><div class="setlab">🎚 Chất lượng</div><div class="setopts">';
   if(state.hls && state.hls.levels && state.hls.levels.length>1){
     var auto = state.hls.autoLevelEnabled || state.hls.currentLevel<0;
     html+='<span class="opt'+(auto ? " on":"")+'" data-kind="quality" data-val="-1">Tự động</span>';
@@ -832,7 +833,7 @@ function buildSetMenu(){
   html+='</div></div>';
   var servers=(state.detail && state.detail.episodes)||[];
   if(servers.length>1){
-    html+='<div class="setgrp"><div class="setlab">Máy chủ</div><div class="setopts">';
+    html+='<div class="setgrp"><div class="setlab">📶 Máy chủ</div><div class="setopts">';
     for(var s=0;s<servers.length;s++){
       html+='<span class="opt'+(state.currentEp && state.currentEp.server===s ? " on":"")+'" data-kind="server" data-val="'+s+'">'+esc(servers[s].server_name||("Server "+(s+1)))+'</span>';
     }
@@ -1016,15 +1017,15 @@ function playEpisode(si, ei){
     + '<div class="ctl" id="ctl">'
     + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
     + '<div class="crow">'
-    + '<span class="cbtn focusable" id="playBtn">▶</span>'
     + '<span class="cbtn focusable" id="seekBack">⟲<i>10</i></span>'
+    + '<span class="cbtn focusable" id="playBtn">▶</span>'
     + '<span class="cbtn focusable" id="seekFwd">⟳<i>10</i></span>'
     + '<span class="cbtn" id="muteBtn">🔊</span>'
     + '<input type="range" class="vol focusable" id="volSlider" min="0" max="100" value="100">'
     + '<span class="time" id="timeLbl">0:00 / 0:00</span>'
     + '<span class="sp"></span>'
-    + '<span class="cbtn" id="pipBtn">❐</span>'
     + '<span class="cbtn focusable" id="setBtn">⚙</span>'
+    + '<span class="cbtn" id="pipBtn">❐</span>'
     + '<span class="cbtn focusable" id="fsBtn2">⛶</span>'
     + '</div>'
     + '<div class="setmenu" id="setMenu"></div>'

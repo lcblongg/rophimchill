@@ -228,6 +228,9 @@
   .opt { font-size:14px; color:#e8ecf8; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.15); padding:6px 11px; border-radius:99px; cursor:pointer; }
   .opt.on { background:#ff2e63; border-color:#ff2e63; color:#fff; font-weight:bold; }
   @media (max-width: 700px) { .vol { display:none; } .time { font-size:12px; } .cbtn { font-size:17px; padding:7px 7px; } }
+  .spin { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; border:5px solid rgba(255,255,255,.25); border-top-color:#ffb02e; display:none; z-index:5; animation:spinrot .8s linear infinite; }
+  #vwrap.loading .spin { display:block; }
+  @keyframes spinrot { to { transform:rotate(360deg); } }
 </style>
 </head>
 <body>
@@ -831,6 +834,12 @@ function buildSetMenu(){
     html+='<span class="opt on">Tự động</span>';
   }
   html+='</div></div>';
+  var weakOn=false;
+  try{ weakOn = localStorage.getItem("phimtv_weaknet")==="1"; }catch(e){}
+  html+='<div class="setgrp"><div class="setlab">Kết nối</div><div class="setopts">';
+  html+='<span class="opt'+(!weakOn ? " on":"")+'" data-kind="net" data-val="0">Thường</span>';
+  html+='<span class="opt'+(weakOn ? " on":"")+'" data-kind="net" data-val="1">Mạng yếu (đệm nhiều, ít dừng)</span>';
+  html+='</div></div>';
   html+='<div class="setgrp"><div class="setlab">Âm thanh</div><div class="setopts">';
   html+='<span class="opt" data-kind="fixaudio" data-val="1">🔊 Tải lại luồng (sửa méo tiếng)</span>';
   html+='</div></div>';
@@ -848,14 +857,17 @@ function buildSetMenu(){
     opts[k].onclick=(function(el){ return function(){ applySetting(el.getAttribute("data-kind"), el.getAttribute("data-val")); }; })(opts[k]);
   }
 }
-function fixAudio(){
+function reloadStream(){
   var d=state.detail, ce=state.currentEp; if(!d || !ce) return;
   var v=document.getElementById("vid");
   var t=v ? Math.floor(v.currentTime||0) : 0;
   pendingLink={ slug:(d.movie||{}).slug||state.slug, si:ce.server, ei:ce.ep, time:t };
   var mm=document.getElementById("setMenu"); if(mm) mm.classList.remove("open");
-  setStatus("Đang tải lại luồng phát để sửa tiếng...");
   playEpisode(ce.server, ce.ep);
+}
+function fixAudio(){
+  setStatus("Đang tải lại luồng phát để sửa tiếng...");
+  reloadStream();
 }
 function applySetting(kind, val){
   var v=document.getElementById("vid");
@@ -867,6 +879,11 @@ function applySetting(kind, val){
     buildSetMenu();
   }
   else if(kind==="fixaudio"){ fixAudio(); }
+  else if(kind==="net"){
+    try{ localStorage.setItem("phimtv_weaknet", val==="1" ? "1" : "0"); }catch(e){}
+    setStatus(val==="1" ? "Đã bật chế độ mạng yếu — đang nạp lại với bộ đệm lớn..." : "Đã về chế độ thường — đang nạp lại...");
+    reloadStream();
+  }
   else if(kind==="quality" && state.hls){
     state.hls.currentLevel=parseInt(val,10);
     setStatus(val==="-1" ? "Chất lượng: tự động." : "Đã đổi chất lượng.");
@@ -909,6 +926,11 @@ function wireControls(){
     if(playBtn) playBtn.textContent="▶";
     showControls();
   });
+  wrap.classList.add("loading");
+  v.addEventListener("waiting", function(){ wrap.classList.add("loading"); });
+  v.addEventListener("seeking", function(){ wrap.classList.add("loading"); });
+  v.addEventListener("playing", function(){ wrap.classList.remove("loading"); });
+  v.addEventListener("canplay", function(){ wrap.classList.remove("loading"); });
   v.addEventListener("timeupdate", updateProgress);
   v.addEventListener("loadedmetadata", updateProgress);
   v.addEventListener("progress", updateProgress);
@@ -1027,6 +1049,7 @@ function playEpisode(si, ei){
   var html='<h1>'+esc(movie.name||"")+' — '+esc(ep.name||"")+' ('+esc(server.server_name||"")+')</h1>'
     + '<div class="videowrap" id="vwrap"><video id="vid" autoplay playsinline tabindex="-1"></video>'
     + '<div class="bigplay" id="bigPlay">▶</div>'
+    + '<div class="spin" id="spin"></div>'
     + '<div class="ctl" id="ctl">'
     + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
     + '<div class="crow">'
@@ -1124,7 +1147,16 @@ function startHls(ep){
     useEmbed(ep);
   }
   if(window.Hls && Hls.isSupported()){
-    var hls=new Hls({ maxBufferLength:30 });
+    var weakNet=false;
+    try{ weakNet = localStorage.getItem("phimtv_weaknet")==="1"; }catch(e){}
+    var hlsCfg = { maxBufferLength: weakNet ? 90 : 30 };
+    if(weakNet){
+      hlsCfg.maxMaxBufferLength = 300;
+      hlsCfg.maxBufferSize = 120*1000*1000;
+      hlsCfg.abrEwmaDefaultEstimate = 400000;
+      hlsCfg.startLevel = 0;
+    }
+    var hls=new Hls(hlsCfg);
     state.hls=hls;
     hls.loadSource(url);
     hls.attachMedia(video);

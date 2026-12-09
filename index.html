@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoPhimChill — Xem phim mọi thiết bị</title>
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.2/dist/hls.min.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   html { background:#070912; }
@@ -831,6 +831,9 @@ function buildSetMenu(){
     html+='<span class="opt on">Tự động</span>';
   }
   html+='</div></div>';
+  html+='<div class="setgrp"><div class="setlab">Âm thanh</div><div class="setopts">';
+  html+='<span class="opt" data-kind="fixaudio" data-val="1">🔊 Tải lại luồng (sửa méo tiếng)</span>';
+  html+='</div></div>';
   var servers=(state.detail && state.detail.episodes)||[];
   if(servers.length>1){
     html+='<div class="setgrp"><div class="setlab">📶 Máy chủ</div><div class="setopts">';
@@ -845,6 +848,15 @@ function buildSetMenu(){
     opts[k].onclick=(function(el){ return function(){ applySetting(el.getAttribute("data-kind"), el.getAttribute("data-val")); }; })(opts[k]);
   }
 }
+function fixAudio(){
+  var d=state.detail, ce=state.currentEp; if(!d || !ce) return;
+  var v=document.getElementById("vid");
+  var t=v ? Math.floor(v.currentTime||0) : 0;
+  pendingLink={ slug:(d.movie||{}).slug||state.slug, si:ce.server, ei:ce.ep, time:t };
+  var mm=document.getElementById("setMenu"); if(mm) mm.classList.remove("open");
+  setStatus("Đang tải lại luồng phát để sửa tiếng...");
+  playEpisode(ce.server, ce.ep);
+}
 function applySetting(kind, val){
   var v=document.getElementById("vid");
   var wrap=document.getElementById("vwrap");
@@ -854,6 +866,7 @@ function applySetting(kind, val){
     else { wrap.classList.remove("fillmode"); setStatus("Đã về tỷ lệ mặc định."); }
     buildSetMenu();
   }
+  else if(kind==="fixaudio"){ fixAudio(); }
   else if(kind==="quality" && state.hls){
     state.hls.currentLevel=parseInt(val,10);
     setStatus(val==="-1" ? "Chất lượng: tự động." : "Đã đổi chất lượng.");
@@ -1114,7 +1127,20 @@ function startHls(ep){
     state.hls=hls;
     hls.loadSource(url);
     hls.attachMedia(video);
-    hls.on(Hls.Events.MANIFEST_PARSED, function(){ var p=video.play(); if(p&&p.catch) p.catch(function(){}); });
+    hls.on(Hls.Events.MANIFEST_PARSED, function(){
+      try{
+        var list=hls.levels||[], codecs={}, i;
+        for(i=0;i<list.length;i++){ if(list[i].audioCodec) codecs[list[i].audioCodec]=1; }
+        var n=0; for(var kk in codecs) n++;
+        if(n>1){
+          var best=0;
+          for(i=0;i<list.length;i++){ if((list[i].height||0)<=720 && (list[i].height||0)>=(list[best].height||0)) best=i; }
+          hls.currentLevel=best;
+          setStatus("Nguồn phim này trộn nhiều định dạng tiếng — đã khoá một mức chất lượng để tránh méo tiếng giữa chừng.");
+        }
+      }catch(e){}
+      var p=video.play(); if(p&&p.catch) p.catch(function(){});
+    });
     hls.on(Hls.Events.ERROR, function(ev, data){ if(data && data.fatal){ fallback(); } });
   } else if(video.canPlayType("application/vnd.apple.mpegurl")){
     video.src=url;

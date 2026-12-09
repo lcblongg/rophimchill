@@ -202,8 +202,8 @@
 
   /* ===== Thanh điều khiển player kiểu YouTube / KKPhim ===== */
   .ctl { position:absolute; left:0; right:0; bottom:0; padding:12px 12px 8px; background:linear-gradient(to top, rgba(0,0,0,.96) 0%, rgba(0,0,0,.96) 72%, rgba(0,0,0,0)); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:6; }
-  #vwrap.showctl .ctl, #vwrap.paused .ctl, #vwrap:hover .ctl { opacity:1; pointer-events:auto; }
-  #vwrap.playing:not(.showctl):not(:hover) { cursor:none; }
+  #vwrap.showctl .ctl, #vwrap.paused .ctl { opacity:1; pointer-events:auto; }
+  #vwrap.playing:not(.showctl) { cursor:none; }
   .ptrack { position:relative; height:4px; border-radius:99px; background:rgba(255,255,255,.28); cursor:pointer; }
   .ptrack:hover, .ptrack:active { height:6px; }
   .pbuf { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:rgba(255,255,255,.35); }
@@ -231,6 +231,8 @@
   .spin { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; border:5px solid rgba(255,255,255,.25); border-top-color:#ffb02e; display:none; z-index:5; animation:spinrot .8s linear infinite; }
   #vwrap.loading .spin { display:block; }
   @keyframes spinrot { to { transform:rotate(360deg); } }
+  .osd { position:absolute; left:50%; top:12%; transform:translateX(-50%); background:rgba(10,12,20,.78); color:#fff; font-size:21px; font-weight:bold; padding:10px 22px; border-radius:99px; border:1px solid rgba(255,255,255,.22); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:8; white-space:nowrap; }
+  .osd.show { opacity:1; }
 </style>
 </head>
 <body>
@@ -780,7 +782,7 @@ function showControls(){
     ctlHideTimer = setTimeout(function(){
       var w2=document.getElementById("vwrap"); if(w2) w2.classList.remove("showctl");
       var m=document.getElementById("setMenu"); if(m) m.classList.remove("open");
-    }, 2800);
+    }, 5000);
   }
 }
 function inCtl(el){
@@ -944,7 +946,10 @@ function wireControls(){
   }
   if(muteBtn) muteBtn.onclick=function(){ v.muted=!v.muted; syncVol(); };
   if(vol) vol.addEventListener("input", function(){ v.volume=(vol.value||0)/100; if(v.volume>0) v.muted=false; syncVol(); });
-  v.addEventListener("volumechange", syncVol);
+  v.addEventListener("volumechange", function(){
+    syncVol();
+    showOsd(v.muted || v.volume===0 ? "🔇 Tắt tiếng" : "🔊 Âm lượng " + Math.round((v.volume||0)*100) + "%");
+  });
   syncVol();
   var fsb=document.getElementById("fsBtn2"); if(fsb) fsb.onclick=function(){ toggleFullscreen(); };
   var pip=document.getElementById("pipBtn");
@@ -1003,11 +1008,20 @@ function flashSeek(id){
   b.classList.add("flashbtn");
   setTimeout(function(){ b.classList.remove("flashbtn"); }, 300);
 }
+var osdTimer = null;
+function showOsd(text){
+  var o=document.getElementById("osd"); if(!o) return;
+  o.textContent=text;
+  o.classList.add("show");
+  if(osdTimer) clearTimeout(osdTimer);
+  osdTimer=setTimeout(function(){ var o2=document.getElementById("osd"); if(o2) o2.classList.remove("show"); }, 1300);
+}
 function seekBy(sec){
   var v=document.getElementById("vid"); if(!v) return;
   var t=v.currentTime||0, dur=v.duration||0;
   v.currentTime = sec<0 ? Math.max(0, t+sec) : (dur ? Math.min(Math.max(0, dur-0.5), t+sec) : t+sec);
   setStatus((sec<0 ? "⏪ Lùi 10 giây — " : "⏩ Tua 10 giây — ") + fmtT(v.currentTime) + " / " + fmtT(dur));
+  showOsd((sec<0 ? "⏪ −10s  " : "⏩ +10s  ") + fmtT(v.currentTime));
   flashSeek(sec<0 ? "seekBack" : "seekFwd");
 }
 function isNavZone(el){
@@ -1050,6 +1064,7 @@ function playEpisode(si, ei){
     + '<div class="videowrap" id="vwrap"><video id="vid" autoplay playsinline tabindex="-1"></video>'
     + '<div class="bigplay" id="bigPlay">▶</div>'
     + '<div class="spin" id="spin"></div>'
+    + '<div class="osd" id="osd"></div>'
     + '<div class="ctl" id="ctl">'
     + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
     + '<div class="crow">'

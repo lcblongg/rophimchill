@@ -782,7 +782,7 @@ function showControls(){
 }
 function inCtl(el){
   while(el && el!==document.body){
-    if(el.id==="ctl" || el.id==="bigPlay") return true;
+    if(el.id==="ctl" || el.id==="bigPlay" || el.id==="setMenu") return true;
     el = el.parentNode;
   }
   return false;
@@ -1041,8 +1041,9 @@ function playEpisode(si, ei){
     + '<span class="cbtn" id="pipBtn">❐</span>'
     + '<span class="cbtn focusable" id="fsBtn2">⛶</span>'
     + '</div>'
+    + '</div>'
     + '<div class="setmenu" id="setMenu"></div>'
-    + '</div></div>'
+    + '</div>'
     + '<div class="prow">'
     + (ei>0? '<span class="bigbtn focusable" id="prevEp">⏮ Tập trước</span>':"")
     + (ei<(server.server_data.length-1)? '<span class="bigbtn focusable" id="nextEp">Tập sau ⏭</span>':"")

@@ -70,11 +70,15 @@ tải lại trang giữ nguyên trang đang xem.
 
 ## Việc đang mở
 
-1. **Quảng cáo ~58 giây**: cơ chế tự phát hiện + bỏ qua đã có; mới xác
-   nhận nhảy qua đoạn 6 giây trong "Ông Già Tuyết" (xem nhật ký
-   2026-12-11). Chưa xác nhận đoạn cờ bạc 58 giây bị nhảy qua đúng.
-   Cần: phân tích playlist thật trên máy Lê (Claude làm được) — đoạn
-   quảng cáo chèn theo cấu trúc nào, `detectAdRanges` có bắt đúng không.
+1. **Quảng cáo ~58 giây**: cơ chế tự phát hiện + bỏ qua đã xác nhận
+   chạy trên phim thật với các đoạn 6/7/35 giây (xem nhật ký
+   2026-12-11). Chưa quan sát thấy một khối quảng cáo nguyên 58 giây —
+   có thể ở phim khác nó là nhiều đoạn chèn nối nhau, hoặc một khối
+   58 giây ở phim/máy chủ cụ thể. Cần: phân tích playlist thật trên
+   máy Lê (Claude làm được) và/hoặc tên phim Lê từng thấy quảng cáo
+   58 giây để kiểm chứng đúng phim đó. Lưu ý: chữ tài trợ cờ bạc in
+   thẳng lên khung hình phim (thấy ở "Kho Báu Quốc Gia 2" quanh 3:04)
+   thì không cắt được mà không cắt mất phim.
 2. **Méo tiếng** sau vài phút ở một số phim: đã nâng hls.js 1.6.2, khoá
    một mức chất lượng khi luồng trộn định dạng tiếng, thêm nút
    ⚙ → Âm thanh → "Tải lại luồng (sửa méo tiếng)". Chờ Lê xem thử
@@ -125,3 +129,23 @@ tải lại trang giữ nguyên trang đang xem.
   được playlist thật — nhờ Claude làm việc này trên máy Lê.
 - Lê quyết định mời Claude tham gia dự án luôn; file này lập ra để hai
   AI phối hợp.
+
+### 2026-12-11 (tiếp) — [Muse] Kiểm chứng đoạn quảng cáo thứ hai + phim thứ hai
+
+- "Ông Già Tuyết": cả 2 đoạn phát hiện được đều ngắn (~6 giây) và nằm
+  sát nhau quanh phút 3; không có vạch vàng thứ hai ở phần sau phim.
+  Tua kiểm tra ở ~25%/50%/75% (23:53, 48:33, 1:12:43) đều phát phim
+  liên tục, không quảng cáo. Phát lại xuyên vùng phút 3 hai lần: chỉ
+  nhảy các đoạn 6 giây, loại trừ được cú nhảy 58 giây bằng số đo nhãn
+  thời gian.
+- Phim thứ hai "Kho Báu Quốc Gia 2: Quyển Sách Bí Mật" (Vietsub,
+  2:04:17): phát hiện 3 đoạn — 7 giây + 6 giây quanh phút 3 và 35 giây
+  quanh phút 15 — cả ba đều tự nhảy qua đúng, có popup + dòng trạng
+  thái báo số giây. Không thấy quảng cáo cá cược toàn màn hình.
+- Thấy chữ tài trợ cờ bạc (i999.ai) chạy trên nền cảnh phim ở khung
+  hình ~3:04 của phim trên: đây là chữ in thẳng vào khung hình, không
+  phải phân đoạn riêng nên không bỏ qua được.
+- Kết luận tạm: cơ chế phát hiện + đánh dấu + nhảy qua hoạt động đúng
+  trên luồng thật; chưa gặp khối quảng cáo nguyên 58 giây trong hai
+  phim đã kiểm tra. Tab kiểm chứng vẫn mở trên Chrome của Lê (đã tắt
+  tiếng, không đổi cài đặt nào).

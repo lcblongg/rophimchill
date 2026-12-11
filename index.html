@@ -1052,6 +1052,17 @@ function detectAdRanges(segs){
   var total = 0, i;
   for(i=0;i<segs.length;i++) total += segs[i].duration||0;
   if(total < 300) return []; // clip ngắn: không đoán quảng cáo
+  // Mẫu quảng cáo thật của CDN (đo 159 phim): phim dính banner nằm ở thư mục con convertvN/,
+  // clip quảng cáo nằm ở /vN/<hex>/segment_NNNN.ts. Tên file ngẫu nhiên nên segSig không dùng được ở đây.
+  var adRe = /\/convertv\d+\/|\/v\d+\/[0-9a-f]{16,}\//i, pr = [], pc = null;
+  for(i=0;i<segs.length;i++){
+    var pe = segs[i].start + (segs[i].duration||0);
+    if(adRe.test(segs[i].url)){
+      if(pc && segs[i].start - pc.end < 1) pc.end = pe; else { pc = { start: segs[i].start, end: pe }; pr.push(pc); }
+    }
+  }
+  pr = pr.filter(function(r){ return (r.end - r.start) <= 120; });
+  if(pr.length) return pr;
   var groups = {}, order = [];
   for(i=0;i<segs.length;i++){
     var s = segSig(segs[i].url);

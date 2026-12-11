@@ -149,3 +149,10 @@ tải lại trang giữ nguyên trang đang xem.
   trên luồng thật; chưa gặp khối quảng cáo nguyên 58 giây trong hai
   phim đã kiểm tra. Tab kiểm chứng vẫn mở trên Chrome của Lê (đã tắt
   tiếng, không đổi cài đặt nào).
+
+### 2026-12-11 — [Claude] Phân tích playlist thật + sửa nhận diện quảng cáo
+
+- Quét 159 phim thật (phimapi.com) từ mạng nhà Lê. Hầu hết phim có 2 chỗ chèn: (1) ~177-203s, ~24s: CHÍNH HÌNH PHIM bị đóng banner "Bộ phim này do i999.ai tài trợ", nằm ở thư mục con `convertvN/`; (2) ~900-936s, ~35s: clip quảng cáo cờ bạc thật, ở `/vN/<hex32>/segment_NNNN.ts`. Một số phim chỉ có đoạn 2s ở chỗ (2) (chưa xem nội dung).
+- Code cũ: `segSig` vô dụng (tên file phân đoạn ngẫu nhiên → 1458/1458 chữ ký khác nhau); chỉ còn dự phòng discontinuity: bắt 126/139 clip 35s, đoạn 24s chỉ bỏ ~6.7s/24s, cắt nhầm 94s phim "the-last-temptation-of-becky".
+- Sửa: `detectAdRanges` nhận diện theo mẫu đường dẫn `convertvN/` và `/vN/<hex>/`, gộp phân đoạn liền kề; dự phòng cũ chỉ chạy khi không thấy mẫu. Lê chọn cắt CẢ HAI đoạn (mất 24s hình phim thật để hết banner).
+- Kiểm chứng (mô phỏng bằng code thật trên playlist thật): 159/159 phim bỏ đủ 100% cả hai nhóm, 0 bắt nhầm. CHƯA phát thử trong trình duyệt.

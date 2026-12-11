@@ -156,3 +156,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Code cũ: `segSig` vô dụng (tên file phân đoạn ngẫu nhiên → 1458/1458 chữ ký khác nhau); chỉ còn dự phòng discontinuity: bắt 126/139 clip 35s, đoạn 24s chỉ bỏ ~6.7s/24s, cắt nhầm 94s phim "the-last-temptation-of-becky".
 - Sửa: `detectAdRanges` nhận diện theo mẫu đường dẫn `convertvN/` và `/vN/<hex>/`, gộp phân đoạn liền kề; dự phòng cũ chỉ chạy khi không thấy mẫu. Lê chọn cắt CẢ HAI đoạn (mất 24s hình phim thật để hết banner).
 - Kiểm chứng (mô phỏng bằng code thật trên playlist thật): 159/159 phim bỏ đủ 100% cả hai nhóm, 0 bắt nhầm. CHƯA phát thử trong trình duyệt.
+
+### 2026-12-11 (tiếp) — [Claude] Công cụ kiểm tra quảng cáo + quét mọi server/tập
+
+- Thêm `tools/eval-ads.js` (không thuộc app): chạy `node tools/eval-ads.js` để đo `detectAdRanges` (lấy thẳng từ index.html) trên playlist thật; báo bỏ sót / bắt nhầm. Chạy lại mỗi khi sửa hàm này.
+- Quét 458 luồng (160 phim, mọi server, tập đầu/2/cuối): 450 có quảng cáo theo mẫu, 0 bỏ sót, 0 bắt nhầm; 8 luồng sạch không bị cắt gì.
+- Giới hạn: "chuẩn đúng" của công cụ chính là mẫu `convertvN/` và `/vN/<hex>/`, nên không phát hiện được kiểu quảng cáo mới có đường dẫn khác. Chỉ bắt nhầm (cắt phim) thì kiểm được trọn vẹn.
+- Chưa làm: phát thử trong trình duyệt; lề nhảy 0,5s/0,6s chưa đo xem có cắt mất chữ thoại.

@@ -1,0 +1,53 @@
+// Kiểm tra detectAdRanges trên playlist thật. Chạy: node tools/eval-ads.js [số phim, mặc định 160]
+// Đọc hàm thật từ index.html (app vẫn 1 file). Quét mọi server; mỗi server lấy tập đầu, tập 2, tập cuối.
+// Chuẩn đúng (ground truth) = đoạn có đường dẫn convertvN/ hoặc /vN/<hex>/. Báo: bỏ sót, bắt nhầm.
+var fs = require("fs"), path = require("path");
+var src = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+function grab(from, to){ var a = src.indexOf(from), b = src.indexOf(to, a); if(a<0||b<0) throw new Error("không thấy "+from); return src.slice(a, b); }
+function absUrl(b, r){ try{ return new URL(r, b).href; }catch(e){ return r; } }
+eval(grab("function segSig", "function renderAdMarks") + grab("function parseSegList", "function scanAdsFromPlaylist") + ";global.parseSegList=parseSegList;global.detectAdRanges=detectAdRanges;");
+var GT = /\/convertv\d+\/|\/v\d+\/[0-9a-f]{32}\//;
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+async function get(u){ await sleep(120); var r = await fetch(u, { headers: { "user-agent": "Mozilla/5.0" } }); return r.text(); }
+async function segsOf(link){
+  var t = await get(link), base = link;
+  if(t.indexOf("#EXT-X-STREAM-INF") >= 0){
+    var l = t.split(/\r?\n/);
+    for(var i=0;i<l.length;i++) if(l[i].indexOf("#EXT-X-STREAM-INF")===0){ base = absUrl(link, l[i+1].trim()); break; }
+    t = await get(base);
+  }
+  return parseSegList(t, base);
+}
+(async function(){
+  var want = parseInt(process.argv[2], 10) || 160, slugs = [], p;
+  for(p=1; slugs.length < want && p<=12; p++){
+    try{ slugs = slugs.concat(JSON.parse(await get("https://phimapi.com/danh-sach/phim-moi-cap-nhat?page="+p)).items.map(function(x){ return x.slug; })); }catch(e){}
+  }
+  slugs = slugs.filter(function(s, i){ return slugs.indexOf(s) === i; }).slice(0, want);
+  var n = 0, withAd = 0, miss = [], fp = [], errs = 0;
+  for(var k=0;k<slugs.length;k++){
+    var d; try{ d = JSON.parse(await get("https://phimapi.com/phim/"+slugs[k])); }catch(e){ errs++; continue; }
+    var servers = d.episodes || [];
+    for(var si=0; si<servers.length; si++){
+      var eps = servers[si].server_data || [], pick = [0, 1, eps.length-1].filter(function(v, i, a){ return v >= 0 && v < eps.length && a.indexOf(v) === i; });
+      for(var pi=0; pi<pick.length; pi++){
+        var ep = eps[pick[pi]]; if(!ep.link_m3u8) continue;
+        var tag = slugs[k]+" ["+servers[si].server_name+" / "+ep.name+"]";
+        try{
+          var segs = await segsOf(ep.link_m3u8), r = detectAdRanges(segs); n++;
+          var inR = function(s){ var m = s.start + s.duration/2; return r.some(function(x){ return m >= x.start && m <= x.end; }); };
+          var gt = segs.filter(function(s){ return GT.test(s.url); }), gtDur = 0, cov = 0, wrong = 0;
+          gt.forEach(function(s){ gtDur += s.duration; if(inR(s)) cov += s.duration; });
+          segs.forEach(function(s){ if(!GT.test(s.url) && inR(s)) wrong += s.duration; });
+          if(gtDur) withAd++;
+          if(gtDur && cov < gtDur*0.95) miss.push(tag+" bỏ "+Math.round(cov)+"/"+Math.round(gtDur)+"s");
+          if(wrong) fp.push(tag+" bắt nhầm "+Math.round(wrong)+"s ("+JSON.stringify(r.map(function(x){ return [Math.round(x.start), Math.round(x.end)]; }))+")");
+        }catch(e){ errs++; }
+      }
+    }
+  }
+  console.log("luồng đã quét:", n, "| có quảng cáo theo mẫu:", withAd, "| lỗi mạng:", errs);
+  console.log("BỎ SÓT ("+miss.length+"):", miss.join("\n  ") || "không");
+  console.log("BẮT NHẦM ("+fp.length+"):", fp.join("\n  ") || "không");
+  process.exit(miss.length || fp.length ? 1 : 0);
+})();

@@ -193,3 +193,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Làm: `showListPage` + `pagerHtml` dùng chung cho `openCategory` (Phim mới/Phim rạp/Phim bộ/Hoạt hình/TV Shows) và `openListing` (Thể loại, Quốc gia). Thanh trang: `◂ Trước | 1 … 3 4 [5] 6 7 … N | Sau ▸` (cửa sổ ±3 trang quanh trang hiện tại, tổng số trang lấy từ `data.params.pagination.totalPages`). Đổi trang dùng `replaceNav` (không chồng thêm mục lịch sử); số trang nằm trong `history.state.rp.page` nên Back từ chi tiết phim và F5 đều về đúng trang. Bỏ `loadMore`/`loadMoreListing`/nút "Tải thêm".
 - Kiểm chứng (localhost, dữ liệu thật): Hành Động 324 trang; qua trang 3, 4 bằng nút số và "Sau"; bấm phim đầu trang 4 → Back → về lại "trang 4/324" cùng phim đầu; Back lần nữa về danh sách Thể loại; Phim rạp trang 4/722 giữ nguyên sau F5. Ảnh chụp thanh trang ổn.
 - Chưa kiểm chứng: điều khiển bằng remote TV (các nút trang là `.focusable`), điện thoại; chưa có ô "nhảy tới trang N" (chỉ có số quanh trang hiện tại + trang đầu/cuối); Back không khôi phục vị trí cuộn, chỉ trang.
+
+### 2026-12-11 (tiếp) — [Claude] Phân trang: nhảy trang, ±10, nhớ vị trí cuộn
+
+- Thêm vào thanh trang (khi >10 trang): ô "Trang" + nút Đi (Enter trong ô cũng nhảy); khi >30 trang có thêm nút −10 / +10 để dùng bằng remote TV khỏi gõ số.
+- Bấm vào phim lưu `scroll` + `focus` (slug phim) vào mục lịch sử hiện tại; Back/F5 về đúng trang, cuộn về cùng vị trí và chọn đúng phim đã bấm. Đổi trang/nhảy trang thì về đầu trang.
+- Kiểm chứng (localhost, dữ liệu thật): nhảy tới 150/324 bằng ô; +10 → 160; cuộn 700px, bấm phim thứ 14, Back → "trang 160/324", cuộn 700, phim đó đang được chọn. Giả lập remote bằng phím: ↓ xuống thanh trang, → tới "Sau", Enter sang trang kế. Giao diện điện thoại (375px) xuống dòng gọn.
+- Chưa kiểm chứng: remote TV thật / trình duyệt VIDAA (chỉ giả lập sự kiện phím), cảm ứng thật trên điện thoại; bàn phím ảo của TV khi gõ vào ô số.

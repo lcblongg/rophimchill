@@ -93,6 +93,7 @@
   }
   .pager { margin-top:26px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
   .pgbtn { padding:10px 18px; font-size:20px; min-width:52px; text-align:center; }
+  .pgin { width:90px; font-size:20px; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.08); color:#fff; margin-left:8px; }
   .pgdots { color:#9aa5c7; font-size:22px; padding:0 4px; }
   .pginfo { font-size:.7em; color:#9aa5c7; font-weight:normal; }
   .bigbtn.primary { background:linear-gradient(135deg, #ffc44d, #ff9d1c); color:#14100a; font-weight:bold; border-color:rgba(255,255,255,.35); }
@@ -475,12 +476,12 @@ function applyNav(desc){
   restoring = true;
   if(desc.view==="home"){
     if(desc.cat==="search" && desc.q){ doSearch(desc.q); restoring = false; }
-    else if(desc.cat && desc.cat!=="home"){ openCategory(desc.cat, desc.page); restoring = false; }
+    else if(desc.cat && desc.cat!=="home"){ openCategory(desc.cat, desc.page, desc); restoring = false; }
     else { stopPlayer(); state.category=null; buildNav(); loadHome(); restoring = false; }
   } else if(desc.view==="browse"){
     openBrowse(desc.kind); restoring = false;
   } else if(desc.view==="listing"){
-    openListing(desc.kind, desc.slug, desc.name, desc.page); restoring = false;
+    openListing(desc.kind, desc.slug, desc.name, desc.page, desc); restoring = false;
   } else if(desc.view==="detail"){
     openDetail(desc.slug); restoring = false;
   } else if(desc.view==="player"){
@@ -500,7 +501,7 @@ window.addEventListener("popstate", function(e){
   applyNav(desc);
 });
 
-function openCategory(key, page){
+function openCategory(key, page, back){
   var nav = {view:"home", cat:key};
   pushNav(nav);
   state.stickyHome = false;
@@ -509,7 +510,7 @@ function openCategory(key, page){
   if(key==="favorites"){ loadFavorites(); return; }
   state.category=key;
   var title = CATS.filter(function(c){return c.key===key;})[0].label;
-  showListPage({ base:"/v1/api/danh-sach/"+key, title:title, page:page||1, nav:nav });
+  showListPage({ base:"/v1/api/danh-sach/"+key, title:title, page:page||1, nav:nav, scroll:back&&back.scroll, focus:back&&back.focus });
 }
 /* Danh sách có phân trang: Trước | 1 … 8 9 [10] 11 12 … 324 | Sau. Số trang ghi vào lịch sử trình duyệt
    nên bấm vào phim rồi Back sẽ quay lại đúng trang đang xem. */
@@ -519,6 +520,7 @@ function pagerHtml(cur, total){
   for(i=cur-3;i<=cur+3;i++) if(i>1 && i<total) pages.push(i);
   pages.sort(function(a,b){ return a-b; });
   var html = '<div class="pager">', prev = 0;
+  if(total>30 && cur>1) html += '<span class="bigbtn focusable pgbtn" data-p="'+Math.max(1,cur-10)+'">−10</span>';
   if(cur>1) html += '<span class="bigbtn focusable pgbtn" data-p="'+(cur-1)+'">◂ Trước</span>';
   for(i=0;i<pages.length;i++){
     if(pages[i]===prev) continue;
@@ -527,6 +529,8 @@ function pagerHtml(cur, total){
     prev = pages[i];
   }
   if(cur<total) html += '<span class="bigbtn focusable pgbtn" data-p="'+(cur+1)+'">Sau ▸</span>';
+  if(total>30 && cur<total) html += '<span class="bigbtn focusable pgbtn" data-p="'+Math.min(total,cur+10)+'">+10</span>';
+  if(total>10) html += '<input class="pgin focusable" id="pgIn" type="number" min="1" max="'+total+'" placeholder="Trang" inputmode="numeric"><span class="bigbtn focusable" id="pgGo">Đi</span>';
   return html + '</div>';
 }
 function showListPage(cfg){
@@ -544,12 +548,31 @@ function showListPage(cfg){
     bindCards(home);
     var btns = home.querySelectorAll(".pgbtn");
     for(var i=0;i<btns.length;i++){
-      btns[i].onclick = (function(p){ return function(){ cfg.page = p; showListPage(cfg); }; })(parseInt(btns[i].getAttribute("data-p"),10));
+      btns[i].onclick = (function(p){ return function(){ cfg.page = p; cfg.scroll = null; cfg.focus = null; showListPage(cfg); }; })(parseInt(btns[i].getAttribute("data-p"),10));
     }
+    var pgIn = document.getElementById("pgIn"), pgGo = document.getElementById("pgGo");
+    function jump(){
+      var p = parseInt(pgIn.value,10);
+      if(!p || p<1) return;
+      cfg.page = Math.min(p, total); cfg.scroll = null; cfg.focus = null; showListPage(cfg);
+    }
+    if(pgGo){ pgGo.onclick = jump; pgIn.onkeydown = function(e){ if(e.key==="Enter" || e.keyCode===13){ jump(); e.preventDefault(); } }; }
+    // Bấm vào phim: nhớ vị trí cuộn + phim đã chọn trong mục lịch sử này để Back về đúng chỗ
+    var cards = home.querySelectorAll(".card");
+    for(var c=0;c<cards.length;c++){
+      cards[c].onclick = (function(slug){ return function(){
+        cfg.nav.scroll = window.pageYOffset||0; cfg.nav.focus = slug; replaceNav(cfg.nav); openDetail(slug);
+      }; })(cards[c].getAttribute("data-slug"));
+    }
+    delete cfg.nav.scroll; delete cfg.nav.focus;
     cfg.nav.page = page; replaceNav(cfg.nav); // đổi trang = thay mục lịch sử hiện tại, không chồng thêm
     setStatus(items.length ? "" : "Chưa có dữ liệu.");
-    window.scrollTo(0,0);
-    var first = home.querySelector(".card"); if(first) setFocus(first);
+    var first = null;
+    if(cfg.focus){ for(var f=0;f<cards.length;f++) if(cards[f].getAttribute("data-slug")===cfg.focus) first = cards[f]; }
+    if(!first) first = cards[0];
+    if(first) setFocus(first);
+    window.scrollTo(0, (cfg.scroll!=null && cfg.scroll!==undefined) ? cfg.scroll : 0);
+    cfg.scroll = null; cfg.focus = null;
     buildNav();
   }).catch(function(err){ setStatus("Lỗi tải dữ liệu: "+err.message+" — kiểm tra mạng rồi thử tải lại sau ít phút."); });
 }
@@ -631,14 +654,14 @@ function openBrowse(kind){
   buildNav();
   var f = home.querySelector(".chip"); if(f) setFocus(f);
 }
-function openListing(kind, slug, name, page){
+function openListing(kind, slug, name, page, back){
   var nav = {view:"listing", kind:kind, slug:slug, name:name};
   pushNav(nav);
   state.stickyHome = false;
   stopPlayer();
   state.category = kind==="genre" ? "genres" : "countries";
   state.listing = { base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name };
-  showListPage({ base:state.listing.base, title:name, page:page||1, nav:nav });
+  showListPage({ base:state.listing.base, title:name, page:page||1, nav:nav, scroll:back&&back.scroll, focus:back&&back.focus });
 }
 
 /* ---------- Detail ---------- */

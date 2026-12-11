@@ -186,3 +186,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Sửa: bỏ hẳn `.bmask`/`mask`; `detectAdRanges` chỉ nhận clip `/vN/<hex>/segment_NNNN.ts` (khối ≤120s). Bỏ luôn `segSig` và nhánh dự phòng theo discontinuity (nhánh này từng cắt nhầm phim thật, và nếu giữ sẽ cắt lại đoạn `convertvN/`). Phim không có clip thì không cắt gì.
 - Kiểm chứng: `node tools/eval-ads.js` 458 luồng: 0 bỏ sót clip, 0 cắt nhầm. Chạy hàm thật trên playlist: Quật Mộ Trùng Ma chỉ còn đoạn rỗng 2s ~901s; Thăng cấp một mình P2 tập 9 chỉ còn clip 35s (901–936s); Ông Già Tuyết chỉ còn đoạn 2s. Chưa phát thử trình duyệt bản này.
 - Hệ quả: kiểu quảng cáo video mới có đường dẫn khác sẽ KHÔNG bị bắt (chấp nhận để khỏi cắt nhầm phim).
+
+### 2026-12-11 (tiếp) — [Claude] Phân trang cho Thể loại / Quốc gia / mục phim (thay "Tải thêm")
+
+- Lê báo: vào thể loại, bấm phim rồi Back thì danh sách quay về đầu (mất những gì đã "Tải thêm"). Lê muốn phân trang kiểu Google để Back quay lại đúng trang.
+- Làm: `showListPage` + `pagerHtml` dùng chung cho `openCategory` (Phim mới/Phim rạp/Phim bộ/Hoạt hình/TV Shows) và `openListing` (Thể loại, Quốc gia). Thanh trang: `◂ Trước | 1 … 3 4 [5] 6 7 … N | Sau ▸` (cửa sổ ±3 trang quanh trang hiện tại, tổng số trang lấy từ `data.params.pagination.totalPages`). Đổi trang dùng `replaceNav` (không chồng thêm mục lịch sử); số trang nằm trong `history.state.rp.page` nên Back từ chi tiết phim và F5 đều về đúng trang. Bỏ `loadMore`/`loadMoreListing`/nút "Tải thêm".
+- Kiểm chứng (localhost, dữ liệu thật): Hành Động 324 trang; qua trang 3, 4 bằng nút số và "Sau"; bấm phim đầu trang 4 → Back → về lại "trang 4/324" cùng phim đầu; Back lần nữa về danh sách Thể loại; Phim rạp trang 4/722 giữ nguyên sau F5. Ảnh chụp thanh trang ổn.
+- Chưa kiểm chứng: điều khiển bằng remote TV (các nút trang là `.focusable`), điện thoại; chưa có ô "nhảy tới trang N" (chỉ có số quanh trang hiện tại + trang đầu/cuối); Back không khôi phục vị trí cuộn, chỉ trang.

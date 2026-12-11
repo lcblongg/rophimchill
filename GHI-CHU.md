@@ -163,3 +163,11 @@ tải lại trang giữ nguyên trang đang xem.
 - Quét 458 luồng (160 phim, mọi server, tập đầu/2/cuối): 450 có quảng cáo theo mẫu, 0 bỏ sót, 0 bắt nhầm; 8 luồng sạch không bị cắt gì.
 - Giới hạn: "chuẩn đúng" của công cụ chính là mẫu `convertvN/` và `/vN/<hex>/`, nên không phát hiện được kiểu quảng cáo mới có đường dẫn khác. Chỉ bắt nhầm (cắt phim) thì kiểm được trọn vẹn.
 - Chưa làm: phát thử trong trình duyệt; lề nhảy 0,5s/0,6s chưa đo xem có cắt mất chữ thoại.
+
+### 2026-12-11 (tiếp) — [Claude] Phát thử thật trên Chrome Mac của Lê (bản live 927ebac+)
+
+- Phim "Ngọa Long: Thiên Tài Quân Sư" tập 1 Vietsub (2651,8s), đã tắt tiếng. App báo "2 đoạn quảng cáo": 178,3–201,8s và 899,9–934,6s.
+- Đo `currentTime` mỗi 0,25s: nhảy 178,05 → 202,58s (đoạn banner 24s) và 899,59 → 935,37s (clip cờ bạc 35s); sau đó phát liền mạch, 0 lần đứng hình ≥0,25s trong 18s sau cú nhảy thứ hai; hộp "⏩ Đã bỏ qua quảng cáo" hiện; khung hình sau cú nhảy là cảnh phim, không còn banner.
+- Lề nhảy: mất ~0,5s phim trước + ~0,6s sau mỗi cú cắt (đo theo mã, chưa nghe thoại).
+- Việc 3 (phím →): ở 1200s, bấm → một lần = đúng +10,000s; ← về đúng 1200s (Chrome Mac, đang tạm dừng). Chưa đo khi đang phát hoặc trên TV.
+- Chưa kiểm chứng: VIDAA, tiếng (méo tiếng), Safari/điện thoại.

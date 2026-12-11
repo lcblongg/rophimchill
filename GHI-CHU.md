@@ -200,3 +200,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Bấm vào phim lưu `scroll` + `focus` (slug phim) vào mục lịch sử hiện tại; Back/F5 về đúng trang, cuộn về cùng vị trí và chọn đúng phim đã bấm. Đổi trang/nhảy trang thì về đầu trang.
 - Kiểm chứng (localhost, dữ liệu thật): nhảy tới 150/324 bằng ô; +10 → 160; cuộn 700px, bấm phim thứ 14, Back → "trang 160/324", cuộn 700, phim đó đang được chọn. Giả lập remote bằng phím: ↓ xuống thanh trang, → tới "Sau", Enter sang trang kế. Giao diện điện thoại (375px) xuống dòng gọn.
 - Chưa kiểm chứng: remote TV thật / trình duyệt VIDAA (chỉ giả lập sự kiện phím), cảm ứng thật trên điện thoại; bàn phím ảo của TV khi gõ vào ô số.
+
+### 2026-12-11 (tiếp) — [Claude] Sửa theo rà soát phân trang
+
+- Chạy đua: `show()` tăng `state.listReq`; `showListPage` bỏ kết quả nếu đã bấm trang khác hoặc sang màn khác trong lúc chờ. Thử bằng cách làm chậm giả lập: bấm trang 5 (chậm) rồi 6 → ra 6 và lịch sử ghi 6; đang tải trang 7 mà sang màn Thể loại → không bị đè.
+- Thêm `tools/test-pager.js` (chạy `node tools/test-pager.js`): kiểm `pagerHtml` ở nhiều ca (1 trang, ≤10, 11, 31, 324; đầu/giữa/cuối; −10/+10 không vượt biên). Đã thử đột biến 2 chỗ, test đều báo sai.
+- Xoá dòng thừa: `state.page`, `state.listing`, `bindCards(home)` trong `showListPage`.
+- Chưa kiểm chứng: remote/bàn phím ảo TV thật, cảm ứng điện thoại thật.

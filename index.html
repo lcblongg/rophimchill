@@ -429,7 +429,7 @@ function buildNav(){
   });
 }
 function show(view){
-  state.view=view;
+  state.view=view; state.listReq=(state.listReq||0)+1; // đổi màn hình = bỏ kết quả danh sách đang tải dở
   document.querySelector("header").classList.toggle("stickybar", view==="home" && state.stickyHome===true);
   document.getElementById("home").style.display = view==="home" ? "block":"none";
   document.getElementById("detail").style.display = view==="detail" ? "block":"none";
@@ -535,9 +535,10 @@ function pagerHtml(cur, total){
 }
 function showListPage(cfg){
   var page = Math.max(1, parseInt(cfg.page,10)||1);
-  state.page = page;
   show("home"); setStatus("Đang tải "+cfg.title+" — trang "+page+"...");
+  var mine = state.listReq;
   api(cfg.base+"?page="+page+"&limit=24").then(function(d){
+    if(mine !== state.listReq) return; // đã bấm trang khác / sang màn khác trong lúc chờ
     var items = (d.data&&d.data.items)||[];
     var pg = (d.data&&d.data.params&&d.data.params.pagination)||{};
     var total = pg.totalPages || page;
@@ -545,7 +546,6 @@ function showListPage(cfg){
     home.innerHTML = '<h2 class="rowtitle">'+esc(cfg.title)+(total>1 ? ' <span class="pginfo">— trang '+page+'/'+total+'</span>' : '')+'</h2>'
       + '<div class="grid" id="grid"></div>' + pagerHtml(page, total);
     document.getElementById("grid").innerHTML = items.map(cardHtml).join("");
-    bindCards(home);
     var btns = home.querySelectorAll(".pgbtn");
     for(var i=0;i<btns.length;i++){
       btns[i].onclick = (function(p){ return function(){ cfg.page = p; cfg.scroll = null; cfg.focus = null; showListPage(cfg); }; })(parseInt(btns[i].getAttribute("data-p"),10));
@@ -574,7 +574,7 @@ function showListPage(cfg){
     window.scrollTo(0, (cfg.scroll!=null && cfg.scroll!==undefined) ? cfg.scroll : 0);
     cfg.scroll = null; cfg.focus = null;
     buildNav();
-  }).catch(function(err){ setStatus("Lỗi tải dữ liệu: "+err.message+" — kiểm tra mạng rồi thử tải lại sau ít phút."); });
+  }).catch(function(err){ if(mine === state.listReq) setStatus("Lỗi tải dữ liệu: "+err.message+" — kiểm tra mạng rồi thử tải lại sau ít phút."); });
 }
 function loadHome(){
   state.stickyHome = true;
@@ -639,7 +639,6 @@ function openBrowse(kind){
   state.stickyHome = false;
   stopPlayer();
   state.category = kind==="genre" ? "genres" : "countries";
-  state.listing = null;
   show("home"); setStatus("");
   var list = kind==="genre" ? GENRES : COUNTRIES;
   var title = kind==="genre" ? "Thể loại" : "Quốc gia";
@@ -660,8 +659,7 @@ function openListing(kind, slug, name, page, back){
   state.stickyHome = false;
   stopPlayer();
   state.category = kind==="genre" ? "genres" : "countries";
-  state.listing = { base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name };
-  showListPage({ base:state.listing.base, title:name, page:page||1, nav:nav, scroll:back&&back.scroll, focus:back&&back.focus });
+  showListPage({ base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name, page:page||1, nav:nav, scroll:back&&back.scroll, focus:back&&back.focus });
 }
 
 /* ---------- Detail ---------- */

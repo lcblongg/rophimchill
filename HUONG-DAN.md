@@ -30,6 +30,10 @@ Cách thử nhanh trong nhà: chạy trên máy Mac bằng lệnh
 - Chọn phim → chọn server → chọn tập để phát. Nếu link trực tiếp lỗi, app tự
   thử player dự phòng của KKPhim (nút "Đổi sang player dự phòng").
 - Mục Yêu thích lưu ngay trên thiết bị (localStorage), không cần tài khoản.
+- Quảng cáo chèn trong phim (kiểu đoạn cờ bạc ~58 giây): player tự phát hiện
+  và bỏ qua khi xem tới, đánh dấu vạch vàng trên thanh tiến trình. Mặc định
+  bật; tắt/bật trong ⚙ → "Quảng cáo trong phim". Tải tập về xem offline cũng
+  tự cắt bỏ các đoạn này. (Player dự phòng thì không bỏ qua được.)
 
 ## 3. Chống chặn bằng proxy Cloudflare
 

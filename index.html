@@ -232,6 +232,8 @@
   .spin { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; border:5px solid rgba(255,255,255,.25); border-top-color:#ffb02e; display:none; z-index:5; animation:spinrot .8s linear infinite; }
   #vwrap.loading .spin { display:block; }
   @keyframes spinrot { to { transform:rotate(360deg); } }
+  .bmask { display:none; position:absolute; left:0; right:0; top:0; height:20%; z-index:2; pointer-events:none; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); background:linear-gradient(to bottom, rgba(0,0,0,.9) 0%, rgba(0,0,0,.7) 65%, rgba(0,0,0,0) 100%); }
+  #vwrap.banmask .bmask { display:block; }
   .osd { position:absolute; left:50%; top:12%; transform:translateX(-50%); background:rgba(10,12,20,.78); color:#fff; font-size:21px; font-weight:bold; padding:10px 22px; border-radius:99px; border:1px solid rgba(255,255,255,.22); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:8; white-space:nowrap; }
   .osd.show { opacity:1; }
 </style>
@@ -1058,7 +1060,9 @@ function detectAdRanges(segs){
   for(i=0;i<segs.length;i++){
     var pe = segs[i].start + (segs[i].duration||0);
     if(adRe.test(segs[i].url)){
-      if(pc && segs[i].start - pc.end < 1) pc.end = pe; else { pc = { start: segs[i].start, end: pe }; pr.push(pc); }
+      // convertvN/ = chính hình phim đóng chữ tài trợ ở trên: KHÔNG cắt, chỉ làm mờ chữ (mask). /vN/<hex>/ = clip quảng cáo thật: cắt.
+      var mk = /\/convertv\d+\//i.test(segs[i].url);
+      if(pc && pc.mask === mk && segs[i].start - pc.end < 1) pc.end = pe; else { pc = { start: segs[i].start, end: pe, mask: mk }; pr.push(pc); }
     }
   }
   pr = pr.filter(function(r){ return (r.end - r.start) <= 120; });
@@ -1113,6 +1117,7 @@ function renderAdMarks(){
   if(!total) return;
   var ranges=state.adRanges||[];
   for(var j=0;j<ranges.length;j++){
+    if(ranges[j].mask) continue;
     var d=document.createElement("div");
     d.className="admark";
     d.style.left=(ranges[j].start/total*100)+"%";
@@ -1121,11 +1126,14 @@ function renderAdMarks(){
   }
 }
 function checkAdSkip(){
-  if(!adSkipEnabled()) return;
-  var v=document.getElementById("vid"); if(!v || v.paused || v.seeking) return;
-  var ranges=state.adRanges||[], t=v.currentTime||0;
-  for(var i=0;i<ranges.length;i++){
+  var wrap=document.getElementById("vwrap"), v=document.getElementById("vid");
+  var on=adSkipEnabled(), ranges=state.adRanges||[], t=v ? (v.currentTime||0) : 0, i, inMask=false;
+  if(on) for(i=0;i<ranges.length;i++) if(ranges[i].mask && t >= ranges[i].start - 0.3 && t < ranges[i].end + 0.3) inMask=true;
+  if(wrap) wrap.classList.toggle("banmask", inMask); // làm mờ dải chữ tài trợ phía trên hình
+  if(!on || !v || v.paused || v.seeking) return;
+  for(i=0;i<ranges.length;i++){
     var r=ranges[i];
+    if(r.mask) continue;
     if(t >= r.start - 0.5 && t < r.end - 0.4){
       try{ v.currentTime = r.end + 0.6; }catch(e){}
       showOsd("⏩ Đã bỏ qua quảng cáo");
@@ -1139,8 +1147,11 @@ function applyAdRanges(ranges, total){
   state.adRanges=ranges||[];
   state.adTotal=total||0;
   renderAdMarks();
+  var nCut=0, nMask=0;
+  for(var q=0;q<state.adRanges.length;q++){ if(state.adRanges[q].mask) nMask++; else nCut++; }
   if(state.adRanges.length && !prev){
-    setStatus("Đã phát hiện "+state.adRanges.length+" đoạn quảng cáo trong phim này — sẽ tự bỏ qua khi xem tới (tắt trong ⚙ nếu không muốn).");
+    setStatus((nCut ? "Đã phát hiện "+nCut+" đoạn quảng cáo trong phim này — sẽ tự bỏ qua khi xem tới. " : "")
+      + (nMask ? "Có chữ tài trợ chèn trên hình — sẽ làm mờ khi xem tới (không cắt phim). " : "") + "(tắt trong ⚙ nếu không muốn)");
   }
   checkAdSkip();
 }
@@ -1222,7 +1233,7 @@ function playEpisode(si, ei){
     + '<div class="videowrap" id="vwrap"><video id="vid" autoplay playsinline tabindex="-1"></video>'
     + '<div class="bigplay" id="bigPlay">▶</div>'
     + '<div class="spin" id="spin"></div>'
-    + '<div class="osd" id="osd"></div>'
+    + '<div class="bmask"></div><div class="osd" id="osd"></div>'
     + '<div class="ctl" id="ctl">'
     + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
     + '<div class="crow">'
@@ -1433,7 +1444,7 @@ function downloadEpisode(ep, movie){
         accT += extDur; extDur = 0;
       }
     }
-    var adRangesDl = adSkipEnabled() ? detectAdRanges(segObjs) : [];
+    var adRangesDl = adSkipEnabled() ? detectAdRanges(segObjs).filter(function(r){ return !r.mask; }) : [];
     var segs = segObjs.filter(function(so){
       for(var r=0;r<adRangesDl.length;r++){
         if(so.start >= adRangesDl[r].start - 0.01 && so.start < adRangesDl[r].end - 0.01) return false;

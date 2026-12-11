@@ -171,3 +171,11 @@ tải lại trang giữ nguyên trang đang xem.
 - Lề nhảy: mất ~0,5s phim trước + ~0,6s sau mỗi cú cắt (đo theo mã, chưa nghe thoại).
 - Việc 3 (phím →): ở 1200s, bấm → một lần = đúng +10,000s; ← về đúng 1200s (Chrome Mac, đang tạm dừng). Chưa đo khi đang phát hoặc trên TV.
 - Chưa kiểm chứng: VIDAA, tiếng (méo tiếng), Safari/điện thoại.
+
+### 2026-12-11 (tiếp) — [Claude] Đính chính: đoạn banner KHÔNG cắt nữa, chỉ làm mờ chữ
+
+- Lê xem "Quật Mộ Trùng Ma" (slug `quat-mo-trung-ma`) báo: tự bỏ quảng cáo cắt mất một đoạn ngắn của phim; quảng cáo ở đó chỉ là chữ ở trên hình; clip quảng cáo thật thì đã bỏ qua đúng.
+- Kiểm tra playlist phim này: KHÔNG có clip cờ bạc 35s. Có đoạn `convertv10/` 177,6–200,2s (23s, là hình phim đóng chữ tài trợ) và một đoạn 2s `/v10/a9ed…/segment_0001.ts` chỉ 188 byte (gói TS rỗng, không có hình). Bản b49d1be/927ebac cắt 23s phim thật — đây là hậu quả quyết định "cắt cả hai" của tôi (sai với phim như thế này), không phải xung đột với Muse.
+- Sửa: `detectAdRanges` gắn `mask:true` cho đoạn `convertvN/`. Đoạn mask: không nhảy, không vạch vàng, tải offline giữ nguyên; thay vào đó thêm lớp `.bmask` (làm mờ + tối dần, cao 20% phía trên hình) bật khi phát qua đoạn. Clip `/vN/<hex>/` vẫn tự cắt như cũ.
+- `tools/eval-ads.js` đổi tiêu chí: clip phải bị cắt, banner phải được làm mờ và KHÔNG bị cắt. 458 luồng: 0 bỏ sót, 0 cắt nhầm.
+- Chưa kiểm chứng: hiện/ẩn lớp mờ khi phát thật (đợi kiểm tra trên trình duyệt), `backdrop-filter` trên VIDAA (nếu không hỗ trợ vẫn còn lớp tối dần che chữ), độ cao 20% có che hết chữ ở mọi tỷ lệ khung hình/chế độ lấp đầy hay không.

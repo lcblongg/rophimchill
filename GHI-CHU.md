@@ -1,0 +1,127 @@
+# GHI-CHU.md — Sổ tay chung của dự án RoPhimChill
+
+File này là nơi **Muse** và **Claude** (hai trợ lý AI cùng làm dự án với Lê)
+đọc/ghi trạng thái công việc cho nhau, để Lê không phải relay qua lại.
+Ai bắt đầu phiên làm việc cũng đọc file này trước; làm xong việc gì thì
+ghi một mục vào phần **Nhật ký** ở cuối file.
+
+## Cách dùng file này
+
+- Trước khi sửa code: `git pull` lấy bản mới nhất (cả hai AI cùng đẩy
+  lên repo này, tránh sửa chồng nhau).
+- Ghi nhật ký theo mẫu: `### YYYY-MM-DD — [Muse|Claude|Lê] Tiêu đề ngắn`
+  rồi vài dòng: đã làm gì, bằng chứng kiểm chứng, còn gì chưa xong.
+- Không xoá/sửa mục nhật ký của bên kia. Muốn đính chính thì ghi mục mới.
+- Không kết luận "đã sửa xong" khi chưa có bằng chứng (ảnh chụp, số đo,
+  phát thử thật). Chưa kiểm chứng được thì ghi rõ "chưa kiểm chứng".
+- Việc nào đang mở thì cập nhật ở mục **Việc đang mở** bên dưới.
+
+## Dự án là gì
+
+- Web app xem phim **1 file duy nhất** `index.html`, xem trên TV Toshiba
+  VIDAA của Lê, điện thoại, máy tính bảng, Mac. Mở link là xem, không cài đặt.
+- Repo: https://github.com/lcblongg/rophimchill
+- Web đang chạy: https://lcblongg.github.io/rophimchill/
+  (GitHub Pages; đẩy code là web tự cập nhật sau ~1 phút; test bằng
+  tải lại cứng trang: Command + Shift + R).
+- Dữ liệu + link phát từ API công khai `https://phimapi.com/`
+  (chi tiết phim: `/phim/<slug>`, link phát ở
+  `episodes[].server_data[].link_m3u8`). App không lưu danh mục phim.
+- File phụ: `HUONG-DAN.md` (hướng dẫn sử dụng), `cloudflare-worker.js`
+  (proxy cũ, hiện không dùng).
+
+## Phân vai
+
+- **Lê**: chủ dự án. Ra yêu cầu, kiểm chứng trên máy thật (Mac, điện
+  thoại/tablet, TV), quyết định cuối cùng. Ảnh chụp màn hình + số đo
+  trên máy của Lê là bằng chứng quyết định.
+- **Muse**: viết tính năng/sửa lỗi, kiểm chứng bằng mô phỏng và trình
+  duyệt, commit + push. Hạn chế: mạng của Muse bị CDN luồng phim chặn
+  (playlist trả 404) nên không phát thử phim thật từ phía mình được;
+  kiểm chứng luồng thật phải qua Chrome trên máy Lê hoặc nhờ Claude.
+- **Claude**: chạy trên máy Mac của Lê, vào được luồng phim/playlist
+  thật từ mạng nhà Lê, gỡ lỗi tại chỗ, rà soát chéo thay đổi của Muse.
+
+## Quy ước bắt buộc khi sửa code
+
+- JavaScript kiểu cũ: `var`, `function`; **không** arrow function,
+  **không** optional chaining — để chạy được trên trình duyệt TV đời cũ.
+- App giữ nguyên 1 file `index.html`; không thêm thư viện/build step
+  ngoài hls.js đang tải từ CDN (bản 1.6.2).
+- Giao diện tiếng Việt. **Không hiện chữ "KKPhim"** cho người dùng thấy
+  (Lê chia sẻ link cho bạn bè) — chỉ nói "nguồn phim", "player dự phòng".
+- **Không đổi tên** các khoá localStorage `phimtv_*` (đổi là mất
+  Xem tiếp/Yêu thích/cài đặt của người dùng).
+- Commit nhỏ, ghi rõ sửa gì. Sửa xong kiểm chứng rồi mới báo Lê.
+
+## Đã có sẵn (tính tới 2026-12-11)
+
+Trang chủ theo mục; tìm kiếm gợi ý trực tiếp; duyệt Thể loại/Quốc gia;
+chi tiết + chọn server/tập; player tự chế kiểu YouTube (thanh tiến
+trình kéo được, tua ±10 giây, tốc độ phát, chất lượng, tỷ lệ khung
+hình lấp đầy, tự ẩn thanh điều khiển sau 5 giây, hộp hiện % âm lượng
+và mức tua); phím tắt F/Space/K/mũi tên; Xem tiếp + link xem tiếp qua
+thiết bị khác; Yêu thích; chế độ mạng yếu (đệm trước 90 giây, trong
+⚙ → Kết nối); tự bỏ qua quảng cáo chèn trong phim (mặc định bật, vạch
+vàng trên thanh tiến trình, tắt trong ⚙ → Quảng cáo trong phim; tải
+offline cũng cắt quảng cáo); tải tập về xem offline (.ts, mở bằng VLC);
+điều hướng remote TV; Back trình duyệt quay lại đúng trang trước;
+tải lại trang giữ nguyên trang đang xem.
+
+## Việc đang mở
+
+1. **Quảng cáo ~58 giây**: cơ chế tự phát hiện + bỏ qua đã có; mới xác
+   nhận nhảy qua đoạn 6 giây trong "Ông Già Tuyết" (xem nhật ký
+   2026-12-11). Chưa xác nhận đoạn cờ bạc 58 giây bị nhảy qua đúng.
+   Cần: phân tích playlist thật trên máy Lê (Claude làm được) — đoạn
+   quảng cáo chèn theo cấu trúc nào, `detectAdRanges` có bắt đúng không.
+2. **Méo tiếng** sau vài phút ở một số phim: đã nâng hls.js 1.6.2, khoá
+   một mức chất lượng khi luồng trộn định dạng tiếng, thêm nút
+   ⚙ → Âm thanh → "Tải lại luồng (sửa méo tiếng)". Chờ Lê xem thử
+   (phim từng bị: "Quật Mộ Trùng Ma").
+3. **Menu cài đặt ⚙** từng bị bóp thành dải mỏng: đã dời ra khỏi thanh
+   điều khiển. Chờ Lê xác nhận trên máy thật.
+4. **Chế độ mạng yếu + thanh tự ẩn 5 giây + hộp % âm lượng**: đã đẩy
+   live, chờ Lê kiểm chứng trên máy thật.
+5. **Tua phím mũi tên đúng 10 giây**: từng đo nhảy 97 giây
+   (1:27:56 → 1:29:33) trước khi có nút tua/player mới; chưa có số đo
+   xác nhận đã đúng 10 giây. Hộp hiện "⏩ +10s" trên video giúp Lê đo.
+6. **Chưa test thật** trên trình duyệt TV VIDAA; **tải offline** chưa
+   xác nhận chạy được với CDN phim từ mạng nhà Lê.
+7. Ngoài app: kkphim.com bị mạng nhà Lê chặn kết nối; Lê muốn vào trang
+   thật, đã chọn hướng cài tiện ích VPN (Proton VPN free) — chưa xác
+   nhận đã cài xong. RoPhimChill không phụ thuộc việc này.
+
+## Nhật ký
+
+### 2026-12-11 — [Muse] Tự bỏ qua quảng cáo chèn trong phim + lập sổ tay chung
+
+- Lê yêu cầu mặc định cắt/bỏ đoạn quảng cáo cờ bạc ~58 giây chèn trong
+  một số phim (không phải phim nào cũng có).
+- Đã thêm vào `index.html` (commit `ce07de5`, đã live): `detectAdRanges`
+  nhận diện đoạn quảng cáo theo "chữ ký" địa chỉ phân đoạn khác nguồn
+  phim chính (máy chủ + đường dẫn, số hoá thành `#`), dự phòng theo dấu
+  ngắt `#EXT-X-DISCONTINUITY` (nhóm ngắn ≤100 giây trước/giữa nhóm phim
+  dài; không xét nhóm cuối; clip <5 phút không đoán; đoạn khác nguồn
+  dài >4 phút không cắt để tránh cắt nhầm phim). Player đánh dấu vạch
+  vàng, phát tới là tự nhảy qua + hiện hộp "⏩ Đã bỏ qua quảng cáo".
+  Mặc định bật, tắt trong ⚙ (khoá `phimtv_skipads`). Tải offline cũng
+  lọc bỏ phân đoạn quảng cáo (giữ số thứ tự gốc cho IV giải mã AES).
+  Player dự phòng (iframe) không bỏ qua được.
+- Kiểm chứng: 9/9 ca mô phỏng trên code thật (quảng cáo đầu/giữa phim,
+  phim sạch, phim hai phần, máy chủ chia tải s1/s2/s3, clip ngắn,
+  đoạn khác nguồn quá dài, hai đoạn quảng cáo).
+- Kiểm chứng luồng thật trên Chrome máy Lê (Muse điều khiển, đã tắt
+  tiếng): phim "Ông Già Tuyết" (slug `ong-gia-tuyet`, server Vietsub,
+  dài 1:37:10) báo "Đã phát hiện 2 đoạn quảng cáo", có vạch vàng; phát
+  tới ~2:57 tự nhảy qua đoạn đầu dài 6 giây, hiện popup, không thấy
+  khung hình quảng cáo cá cược nào. Đoạn thứ hai đang kiểm tra tiếp
+  (tua tới trước vạch vàng rồi phát). Phim "Những Đứa Trẻ của Audrey"
+  bị đứng hình ở 0:34 hơn 50 giây (vòng quay tải) nên không có bằng
+  chứng từ phim đó.
+- Chưa xong: xác nhận đoạn 58 giây. Playlist từ mạng của Muse đều bị
+  CDN trả 404 (s6.kkphimplayer6.com, a.kvp1202.com,
+  v7.kkphimplayer261206.com, s5.phim1280.tv) nên Muse không phân tích
+  được playlist thật — nhờ Claude làm việc này trên máy Lê.
+- Lê quyết định mời Claude tham gia dự án luôn; file này lập ra để hai
+  AI phối hợp.

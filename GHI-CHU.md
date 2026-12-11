@@ -179,3 +179,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Sửa: `detectAdRanges` gắn `mask:true` cho đoạn `convertvN/`. Đoạn mask: không nhảy, không vạch vàng, tải offline giữ nguyên; thay vào đó thêm lớp `.bmask` (làm mờ + tối dần, cao 20% phía trên hình) bật khi phát qua đoạn. Clip `/vN/<hex>/` vẫn tự cắt như cũ.
 - `tools/eval-ads.js` đổi tiêu chí: clip phải bị cắt, banner phải được làm mờ và KHÔNG bị cắt. 458 luồng: 0 bỏ sót, 0 cắt nhầm.
 - Chưa kiểm chứng: hiện/ẩn lớp mờ khi phát thật (đợi kiểm tra trên trình duyệt), `backdrop-filter` trên VIDAA (nếu không hỗ trợ vẫn còn lớp tối dần che chữ), độ cao 20% có che hết chữ ở mọi tỷ lệ khung hình/chế độ lấp đầy hay không.
+
+### 2026-12-11 (tiếp) — [Claude] Bỏ làm mờ; chỉ cắt clip quảng cáo video
+
+- Lê xem "Thăng cấp một mình (Phần 2)" tập 9 (bản cũ còn trong bộ nhớ đệm trình duyệt): vạch vàng ở ~3:00 trên đoạn chỉ có chữ tài trợ. Lê quyết định: chỉ bỏ qua quảng cáo dạng video; chữ tài trợ trên hình cứ để nguyên, không cần làm mờ.
+- Sửa: bỏ hẳn `.bmask`/`mask`; `detectAdRanges` chỉ nhận clip `/vN/<hex>/segment_NNNN.ts` (khối ≤120s). Bỏ luôn `segSig` và nhánh dự phòng theo discontinuity (nhánh này từng cắt nhầm phim thật, và nếu giữ sẽ cắt lại đoạn `convertvN/`). Phim không có clip thì không cắt gì.
+- Kiểm chứng: `node tools/eval-ads.js` 458 luồng: 0 bỏ sót clip, 0 cắt nhầm. Chạy hàm thật trên playlist: Quật Mộ Trùng Ma chỉ còn đoạn rỗng 2s ~901s; Thăng cấp một mình P2 tập 9 chỉ còn clip 35s (901–936s); Ông Già Tuyết chỉ còn đoạn 2s. Chưa phát thử trình duyệt bản này.
+- Hệ quả: kiểu quảng cáo video mới có đường dẫn khác sẽ KHÔNG bị bắt (chấp nhận để khỏi cắt nhầm phim).

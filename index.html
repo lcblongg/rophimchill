@@ -232,8 +232,6 @@
   .spin { position:absolute; left:50%; top:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; border:5px solid rgba(255,255,255,.25); border-top-color:#ffb02e; display:none; z-index:5; animation:spinrot .8s linear infinite; }
   #vwrap.loading .spin { display:block; }
   @keyframes spinrot { to { transform:rotate(360deg); } }
-  .bmask { display:none; position:absolute; left:0; right:0; top:0; height:20%; z-index:2; pointer-events:none; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); background:linear-gradient(to bottom, rgba(0,0,0,.9) 0%, rgba(0,0,0,.7) 65%, rgba(0,0,0,0) 100%); }
-  #vwrap.banmask .bmask { display:block; }
   .osd { position:absolute; left:50%; top:12%; transform:translateX(-50%); background:rgba(10,12,20,.78); color:#fff; font-size:21px; font-weight:bold; padding:10px 22px; border-radius:99px; border:1px solid rgba(255,255,255,.22); opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:8; white-space:nowrap; }
   .osd.show { opacity:1; }
 </style>
@@ -1038,75 +1036,19 @@ function showOsd(text){
 function adSkipEnabled(){
   try{ return localStorage.getItem("phimtv_skipads") !== "0"; }catch(e){ return true; }
 }
-function segSig(u){
-  // "Chữ ký" địa chỉ của một phân đoạn: máy chủ + đường dẫn, số hoá thành #
-  // (s1/s2/s3 cùng mẫu đường dẫn vẫn tính là một nguồn; quảng cáo chèn thường khác hẳn)
-  try{
-    var x = new URL(u);
-    return (x.host + x.pathname).replace(/\d+/g, "#");
-  }catch(e){
-    return String(u).split("?")[0].replace(/\d+/g, "#");
-  }
-}
 function detectAdRanges(segs){
-  // segs: [{url,start,duration,cc}] theo thứ tự phát -> [{start,end}] các đoạn quảng cáo
+  // segs: [{url,start,duration,cc}] theo thứ tự phát -> [{start,end}] các clip quảng cáo video
+  // Chỉ cắt clip nằm ở /vN/<hex>/segment_NNNN.ts (đo trên 159 phim). KHÔNG đoán theo dấu ngắt:
+  // đoạn hình phim đóng chữ tài trợ (thư mục convertvN/) là phim thật nên để nguyên.
   if(!segs || segs.length < 4) return [];
-  var total = 0, i;
-  for(i=0;i<segs.length;i++) total += segs[i].duration||0;
-  if(total < 300) return []; // clip ngắn: không đoán quảng cáo
-  // Mẫu quảng cáo thật của CDN (đo 159 phim): phim dính banner nằm ở thư mục con convertvN/,
-  // clip quảng cáo nằm ở /vN/<hex>/segment_NNNN.ts. Tên file ngẫu nhiên nên segSig không dùng được ở đây.
-  var adRe = /\/convertv\d+\/|\/v\d+\/[0-9a-f]{16,}\//i, pr = [], pc = null;
+  var adRe = /\/v\d+\/[0-9a-f]{16,}\//i, ranges = [], cur = null, i;
   for(i=0;i<segs.length;i++){
-    var pe = segs[i].start + (segs[i].duration||0);
-    if(adRe.test(segs[i].url)){
-      // convertvN/ = chính hình phim đóng chữ tài trợ ở trên: KHÔNG cắt, chỉ làm mờ chữ (mask). /vN/<hex>/ = clip quảng cáo thật: cắt.
-      var mk = /\/convertv\d+\//i.test(segs[i].url);
-      if(pc && pc.mask === mk && segs[i].start - pc.end < 1) pc.end = pe; else { pc = { start: segs[i].start, end: pe, mask: mk }; pr.push(pc); }
-    }
+    if(!adRe.test(segs[i].url)) continue;
+    var e = segs[i].start + (segs[i].duration||0);
+    if(cur && segs[i].start - cur.end < 1) cur.end = e; else { cur = { start: segs[i].start, end: e }; ranges.push(cur); }
   }
-  pr = pr.filter(function(r){ return (r.end - r.start) <= 120; });
-  if(pr.length) return pr;
-  var groups = {}, order = [];
-  for(i=0;i<segs.length;i++){
-    var s = segSig(segs[i].url);
-    if(!groups[s]){ groups[s] = 0; order.push(s); }
-    groups[s] += segs[i].duration||0;
-  }
-  var mainSig = order[0];
-  for(i=1;i<order.length;i++) if(groups[order[i]] > groups[mainSig]) mainSig = order[i];
-  var ranges = [];
-  if(order.length > 1 && groups[mainSig] >= total*0.6){
-    // Phân đoạn có chữ ký địa chỉ khác hẳn phần phim chính = quảng cáo chèn vào
-    var run = null;
-    for(i=0;i<segs.length;i++){
-      if(segSig(segs[i].url) !== mainSig){
-        if(!run) run = { start: segs[i].start, end: segs[i].start + (segs[i].duration||0) };
-        else run.end = segs[i].start + (segs[i].duration||0);
-      } else if(run){ ranges.push(run); run = null; }
-    }
-    if(run) ranges.push(run);
-    // An toàn: đoạn "khác nguồn" dài quá 4 phút nhiều khả năng là phim từ máy chủ khác — không cắt
-    ranges = ranges.filter(function(r){ return (r.end - r.start) <= 240; });
-    if(ranges.length) return ranges;
-  }
-  // Dự phòng: mọi phân đoạn cùng một nguồn — dựa vào dấu ngắt (discontinuity):
-  // nhóm ngắn (<=100 giây) nằm trước/giữa các nhóm phim dài = quảng cáo
-  var ccGroups = [], cur = null;
-  for(i=0;i<segs.length;i++){
-    var cc = segs[i].cc||0;
-    if(!cur || cur.cc !== cc){ cur = { cc:cc, start:segs[i].start, end:segs[i].start+(segs[i].duration||0) }; ccGroups.push(cur); }
-    else cur.end = segs[i].start + (segs[i].duration||0);
-  }
-  if(ccGroups.length < 2) return [];
-  var longest = 0;
-  for(i=0;i<ccGroups.length;i++) longest = Math.max(longest, ccGroups[i].end - ccGroups[i].start);
-  if(longest < total*0.35) return [];
-  for(i=0;i<ccGroups.length-1;i++){ // không xét nhóm cuối (có thể là đoạn kết/credit)
-    var g = ccGroups[i], len = g.end - g.start;
-    if(len <= 100 && len >= 5) ranges.push({ start:g.start, end:g.end });
-  }
-  return ranges;
+  // An toàn: khối dài quá 2 phút nhiều khả năng là phim, không cắt
+  return ranges.filter(function(r){ return (r.end - r.start) <= 120; });
 }
 function renderAdMarks(){
   var track=document.getElementById("pTrack"); if(!track) return;
@@ -1117,7 +1059,6 @@ function renderAdMarks(){
   if(!total) return;
   var ranges=state.adRanges||[];
   for(var j=0;j<ranges.length;j++){
-    if(ranges[j].mask) continue;
     var d=document.createElement("div");
     d.className="admark";
     d.style.left=(ranges[j].start/total*100)+"%";
@@ -1126,14 +1067,11 @@ function renderAdMarks(){
   }
 }
 function checkAdSkip(){
-  var wrap=document.getElementById("vwrap"), v=document.getElementById("vid");
-  var on=adSkipEnabled(), ranges=state.adRanges||[], t=v ? (v.currentTime||0) : 0, i, inMask=false;
-  if(on) for(i=0;i<ranges.length;i++) if(ranges[i].mask && t >= ranges[i].start - 0.3 && t < ranges[i].end + 0.3) inMask=true;
-  if(wrap) wrap.classList.toggle("banmask", inMask); // làm mờ dải chữ tài trợ phía trên hình
-  if(!on || !v || v.paused || v.seeking) return;
-  for(i=0;i<ranges.length;i++){
+  if(!adSkipEnabled()) return;
+  var v=document.getElementById("vid"); if(!v || v.paused || v.seeking) return;
+  var ranges=state.adRanges||[], t=v.currentTime||0;
+  for(var i=0;i<ranges.length;i++){
     var r=ranges[i];
-    if(r.mask) continue;
     if(t >= r.start - 0.5 && t < r.end - 0.4){
       try{ v.currentTime = r.end + 0.6; }catch(e){}
       showOsd("⏩ Đã bỏ qua quảng cáo");
@@ -1147,11 +1085,8 @@ function applyAdRanges(ranges, total){
   state.adRanges=ranges||[];
   state.adTotal=total||0;
   renderAdMarks();
-  var nCut=0, nMask=0;
-  for(var q=0;q<state.adRanges.length;q++){ if(state.adRanges[q].mask) nMask++; else nCut++; }
   if(state.adRanges.length && !prev){
-    setStatus((nCut ? "Đã phát hiện "+nCut+" đoạn quảng cáo trong phim này — sẽ tự bỏ qua khi xem tới. " : "")
-      + (nMask ? "Có chữ tài trợ chèn trên hình — sẽ làm mờ khi xem tới (không cắt phim). " : "") + "(tắt trong ⚙ nếu không muốn)");
+    setStatus("Đã phát hiện "+state.adRanges.length+" đoạn quảng cáo trong phim này — sẽ tự bỏ qua khi xem tới (tắt trong ⚙ nếu không muốn).");
   }
   checkAdSkip();
 }
@@ -1233,7 +1168,7 @@ function playEpisode(si, ei){
     + '<div class="videowrap" id="vwrap"><video id="vid" autoplay playsinline tabindex="-1"></video>'
     + '<div class="bigplay" id="bigPlay">▶</div>'
     + '<div class="spin" id="spin"></div>'
-    + '<div class="bmask"></div><div class="osd" id="osd"></div>'
+    + '<div class="osd" id="osd"></div>'
     + '<div class="ctl" id="ctl">'
     + '<div class="ptrack" id="pTrack"><div class="pbuf" id="pBuf"></div><div class="pfill" id="pFill"></div><div class="pknob" id="pKnob"></div></div>'
     + '<div class="crow">'
@@ -1444,7 +1379,7 @@ function downloadEpisode(ep, movie){
         accT += extDur; extDur = 0;
       }
     }
-    var adRangesDl = adSkipEnabled() ? detectAdRanges(segObjs).filter(function(r){ return !r.mask; }) : [];
+    var adRangesDl = adSkipEnabled() ? detectAdRanges(segObjs) : [];
     var segs = segObjs.filter(function(so){
       for(var r=0;r<adRangesDl.length;r++){
         if(so.start >= adRangesDl[r].start - 0.01 && so.start < adRangesDl[r].end - 0.01) return false;

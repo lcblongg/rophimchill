@@ -207,3 +207,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Thêm `tools/test-pager.js` (chạy `node tools/test-pager.js`): kiểm `pagerHtml` ở nhiều ca (1 trang, ≤10, 11, 31, 324; đầu/giữa/cuối; −10/+10 không vượt biên). Đã thử đột biến 2 chỗ, test đều báo sai.
 - Xoá dòng thừa: `state.page`, `state.listing`, `bindCards(home)` trong `showListPage`.
 - Chưa kiểm chứng: remote/bàn phím ảo TV thật, cảm ứng điện thoại thật.
+
+### 2026-12-12 — [Claude] Hiện điểm đánh giá phim (★) lấy từ API
+
+- Lê muốn có sao đánh giá như kkphim. API `phimapi.com` trả sẵn `tmdb` và `imdb` (`vote_average`, `vote_count`) ở cả danh sách (`/v1/api/danh-sach/...`, `/the-loai`, `/quoc-gia`, `/danh-sach/phim-moi-cap-nhat`) lẫn chi tiết `/phim/<slug>`. Không cần gọi thêm API.
+- Làm: `ratingList(m)` (bỏ nguồn <10 lượt chấm hoặc điểm 0, để khỏi hiện 8.0 từ 2 người); thẻ phim hiện huy hiệu `★ 7.6` góc phải trên (lấy nguồn nhiều lượt chấm nhất); trang chi tiết có dòng "Đánh giá: ★ 6.9/10 IMDb (28.229 lượt) • ★ 7.6/10 TMDB (730 lượt)". Hàng "Xem tiếp" (`continueCardHtml`) không có điểm.
+- Kiểm chứng (localhost, dữ liệu thật): Phim rạp trang 1: 15/24 phim có huy hiệu, 9 phim chưa đủ lượt nên ẩn; chi tiết "Quật Mộ Trùng Ma" hiện đúng điểm; ảnh chụp ổn.
+- Chưa kiểm chứng: TV/điện thoại thật (đã có CSS nhỏ cho màn hẹp); thẻ ở "Yêu thích" chỉ có điểm nếu dữ liệu lưu lúc thêm có `imdb`/`tmdb`.

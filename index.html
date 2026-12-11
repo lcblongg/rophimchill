@@ -77,6 +77,8 @@
     border:1px solid rgba(255,255,255,.13);
     box-shadow:0 12px 28px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
   }
+  .crate { position:absolute; top:8px; right:8px; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#ffd24a; font-size:15px; font-weight:bold; padding:3px 9px; border-radius:8px; border:1px solid rgba(255,255,255,.14); }
+  .rstar { color:#ffd24a; }
   .ctag { position:absolute; top:8px; left:8px; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#ffb320; font-size:14px; font-weight:bold; padding:3px 9px; border-radius:8px; letter-spacing:.2px; border:1px solid rgba(255,255,255,.14); }
   .pbar { height:6px; background:rgba(255,255,255,.13); }
   .pbar i { display:block; height:100%; background:linear-gradient(90deg, #ffc44d, #ff9d1c); }
@@ -141,6 +143,7 @@
     .card .cname { font-size:14px; padding:7px 8px 2px; }
     .card .cmeta { font-size:12px; padding:0 8px 8px; }
     .ctag { font-size:11px; padding:2px 6px; top:5px; left:5px; }
+    .crate { font-size:11px; padding:2px 6px; top:5px; right:5px; }
     .detailwrap { flex-direction:column; gap:16px; }
     .detailwrap img { width:170px; height:250px; }
     .dinfo h1 { font-size:28px; }
@@ -446,10 +449,22 @@ function countryNames(m){
     return c.name || "";
   }).filter(Boolean);
 }
+/* Điểm đánh giá từ API (TMDB/IMDb). Bỏ qua nếu chưa đủ 10 lượt chấm để khỏi đánh lừa (vd 8.0 từ 2 người). */
+function ratingList(m){
+  var out=[], src=[["IMDb", m.imdb], ["TMDB", m.tmdb]];
+  for(var i=0;i<src.length;i++){
+    var r=src[i][1], v=r && Number(r.vote_average), n=r && Number(r.vote_count);
+    if(v>0 && n>=10) out.push({ name:src[i][0], v:v, n:n });
+  }
+  return out;
+}
 function cardHtml(m){
   var meta = [m.year||"", m.quality||"", m.lang||"", m.episode_current||""].filter(Boolean).join(" • ");
   var countries = countryNames(m);
   var tag = countries.length ? '<span class="ctag">'+esc(countries.join(" • "))+'</span>' : "";
+  var rl = ratingList(m), best = null;
+  for(var ri=0;ri<rl.length;ri++) if(!best || rl[ri].n > best.n) best = rl[ri]; // lấy nguồn có nhiều lượt chấm nhất
+  if(best) tag += '<span class="crate">★ '+best.v.toFixed(1)+'</span>';
   return '<div class="card focusable" data-slug="'+esc(m.slug)+'" tabindex="-1">'
     + '<img src="'+esc(imgUrl(m.poster_url||m.thumb_url))+'" alt="" loading="lazy">'
     + tag
@@ -679,6 +694,7 @@ function openDetail(slug){
       + (m.year? '<span class="badge">'+esc(m.year)+'</span>':"")
       + (m.quality? '<span class="badge">'+esc(m.quality)+'</span>':"")
       + (m.lang? '<span class="badge">'+esc(m.lang)+'</span>':"")
+      + (ratingList(m).length ? '<br>Đánh giá: '+ratingList(m).map(function(r){ return '<b class="rstar">★ '+r.v.toFixed(1)+'</b>/10 '+r.name+' ('+r.n.toLocaleString("vi-VN")+' lượt)'; }).join(' • ') : '')
       + '<br>Năm: '+esc(m.year||"—")+' • Thời lượng: '+esc(m.time||"—")+' • Tập: '+esc(m.episode_current||"—")
       + '<br>Thể loại: '+esc(cats||"—")+' • Quốc gia: '+esc(countries||"—")
       + (actors? '<br>Diễn viên: '+esc(actors):"")

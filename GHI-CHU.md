@@ -221,3 +221,11 @@ tải lại trang giữ nguyên trang đang xem.
 - API `phimapi.com` nhận tham số `sort_field=tmdb.vote_average`/`imdb.vote_average` nhưng KHÔNG sắp xếp thật (kết quả y nguyên) — nên lọc ở phía app: `loadRecommend` tải song song 8 trang đầu (24 phim/trang) của mục, lọc phim có điểm ≥7 (`bestRating`: nguồn nhiều lượt chấm nhất, ≥10 lượt), bỏ trùng, xếp điểm cao trước, lấy 12 phim; hiện thành một hàng ngang phía trên danh sách, chỉ ở trang 1. Có bộ nhớ đệm theo mục (`state.recCache`) trong phiên; kết quả cũ bị bỏ nếu đã sang trang/màn khác (`listReq`). Phim đề xuất bấm vào/Back cũng nhớ vị trí như lưới.
 - Kiểm chứng (localhost, dữ liệu thật): Kinh Dị → 12 phim, toàn ≥7★ (8,4 … 7,3), tải trong ~0,5s; Hàn Quốc 12; Thể Thao 12; Phim 18+ chỉ 2 phim (hiện ít, vẫn đúng); trang 2 không có hàng đề xuất; bấm "Godzilla Trừ Một" từ hàng đề xuất → Back về đúng trang và chọn đúng phim. Ảnh chụp ổn.
 - Giới hạn: chỉ xét 8 trang đầu (≈192 phim mới cập nhật nhất của mục), không phải toàn bộ mục (Kinh dị 114 trang) → là "đề xuất trong phim mới", không phải "hay nhất mọi thời đại". 8 yêu cầu mạng mỗi lần mở một mục mới (có đệm). Chưa thử TV/điện thoại thật.
+
+### 2026-12-12 (tiếp) — [Claude] Hàng Đề xuất: "Xem thêm" + "Tìm thêm"; bỏ chữ "từ 7★ trở lên"
+
+- Lê: hàng đề xuất chỉ vuốt được ít phim, muốn xem thêm; sau đó muốn bỏ chữ "phim từ 7★ trở lên" ở tiêu đề.
+- Làm: hàng ngang hiện 12 phim điểm cao nhất; nút "Xem thêm (N phim) ▾" mở thành lưới đủ phim đã tìm được, "Thu gọn ▴" để đóng; nút "Tìm thêm phim hay ▾" quét tiếp 8 trang kế (đến hết các trang của mục) rồi tự mở lưới. Tiêu đề: "⭐ Đề xuất — N phim" (ngưỡng ≥7★ vẫn áp dụng, chỉ không ghi ra). Trạng thái lưu theo mục trong `state.recCache` (cả danh sách đã quét, trang kế, đang mở/đóng).
+- Sửa kèm: Back từ phim trong hàng đề xuất trước đây chọn nhầm phim (chỉ tìm trong lưới chính); nay chạy `loadRecommend` trước khi tìm phim cần chọn lại, nên đúng phim + đúng vị trí cuộn.
+- Kiểm chứng (localhost, dữ liệu thật, Kinh Dị): 28 phim ban đầu → mở lưới 28 → "Tìm thêm" lên 39 (quét tới trang 16/114), toàn ≥7★; bấm phim thứ 18 trong lưới đề xuất → Back: đúng phim, cuộn 624,5 đúng như trước khi bấm.
+- Giới hạn: F5 (tải lại trang) khi đang ở phim trong hàng đề xuất: hàng được tải lại sau nên có thể không cuộn/chọn đúng phim đó (chỉ Back trong phiên là đúng). Chưa thử TV/điện thoại thật.

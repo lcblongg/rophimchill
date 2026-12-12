@@ -79,6 +79,7 @@
   }
   .crate { position:absolute; top:8px; right:8px; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#ffd24a; font-size:15px; font-weight:bold; padding:3px 9px; border-radius:8px; border:1px solid rgba(255,255,255,.14); }
   .rstar { color:#ffd24a; }
+  .recbtns { margin:14px 0 6px; display:flex; flex-wrap:wrap; gap:12px; }
   .ctag { position:absolute; top:8px; left:8px; background:rgba(8,10,18,.72); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); color:#ffb320; font-size:14px; font-weight:bold; padding:3px 9px; border-radius:8px; letter-spacing:.2px; border:1px solid rgba(255,255,255,.14); }
   .pbar { height:6px; background:rgba(255,255,255,.13); }
   .pbar i { display:block; height:100%; background:linear-gradient(90deg, #ffc44d, #ff9d1c); }
@@ -552,34 +553,54 @@ function pagerHtml(cur, total){
   if(total>10) html += '<input class="pgin focusable" id="pgIn" type="number" min="1" max="'+total+'" placeholder="Trang" inputmode="numeric"><span class="bigbtn focusable" id="pgGo">Đi</span>';
   return html + '</div>';
 }
-/* Hàng "Đề xuất": API không sắp xếp được theo điểm, nên tải song song vài trang đầu của mục rồi lọc >=7★ ở phía app. */
-var REC_MIN = 7, REC_PAGES = 8, REC_SHOW = 12;
-function loadRecommend(base, mine, bindClicks){
-  var box = document.getElementById("recBox"); if(!box) return;
-  function render(list){
-    if(mine !== state.listReq) return; // đã sang trang/màn khác
-    var b = document.getElementById("recBox"); if(!b) return;
-    if(!list.length){ b.innerHTML = ""; return; }
-    b.innerHTML = '<h2 class="rowtitle">⭐ Đề xuất — phim từ '+REC_MIN+'★ trở lên</h2><div class="row">'+list.map(cardHtml).join("")+'</div>';
-    bindClicks(b);
-  }
-  state.recCache = state.recCache || {};
-  if(state.recCache[base]){ render(state.recCache[base]); return; }
-  var calls = [];
-  for(var p=1;p<=REC_PAGES;p++){
-    calls.push(api(base+"?page="+p+"&limit=24").then(function(d){ return (d.data&&d.data.items)||[]; }).catch(function(){ return []; }));
+/* Hàng "Đề xuất": API không sắp xếp được theo điểm, nên tải song song vài trang của mục rồi lọc >=7★ ở phía app.
+   Hiện 12 phim điểm cao nhất; "Xem thêm" mở lưới đủ phim đã tìm được; "Tìm thêm" quét tiếp các trang sau. */
+var REC_MIN = 7, REC_PAGES = 8, REC_ROW = 12;
+function recFetch(base, rec, done){
+  var from = rec.next, to = rec.total ? Math.min(rec.total, from+REC_PAGES-1) : from+REC_PAGES-1, calls = [], p;
+  for(p=from;p<=to;p++){
+    calls.push(api(base+"?page="+p+"&limit=24").then(function(d){
+      var pg = (d.data&&d.data.params&&d.data.params.pagination)||{};
+      if(pg.totalPages) rec.total = pg.totalPages;
+      return (d.data&&d.data.items)||[];
+    }).catch(function(){ return []; }));
   }
   Promise.all(calls).then(function(arr){
-    var seen = {}, list = [];
+    rec.next = to+1;
     arr.forEach(function(items){ items.forEach(function(m){
       var r = bestRating(m);
-      if(r && r.v >= REC_MIN && !seen[m.slug]){ seen[m.slug] = 1; m._rv = r.v; m._rn = r.n; list.push(m); }
+      if(r && r.v >= REC_MIN && !rec.seen[m.slug]){ rec.seen[m.slug] = 1; m._rv = r.v; m._rn = r.n; rec.list.push(m); }
     }); });
-    list.sort(function(a,b){ return (b._rv - a._rv) || (b._rn - a._rn); });
-    list = list.slice(0, REC_SHOW);
-    state.recCache[base] = list;
-    render(list);
+    rec.list.sort(function(a,b){ return (b._rv - a._rv) || (b._rn - a._rn); });
+    done();
   });
+}
+function loadRecommend(base, mine, bindClicks){
+  state.recCache = state.recCache || {};
+  var rec = state.recCache[base] || (state.recCache[base] = { list:[], seen:{}, next:1, total:0, open:false });
+  function render(){
+    if(mine !== state.listReq) return; // đã sang trang/màn khác
+    var b = document.getElementById("recBox"); if(!b) return;
+    if(!rec.list.length){ b.innerHTML = ""; return; }
+    var shown = rec.open ? rec.list : rec.list.slice(0, REC_ROW);
+    var more = rec.total ? rec.next <= rec.total : true;
+    b.innerHTML = '<h2 class="rowtitle">⭐ Đề xuất <span class="pginfo">— '+rec.list.length+' phim</span></h2>'
+      + '<div class="'+(rec.open ? "grid" : "row")+'">'+shown.map(cardHtml).join("")+'</div>'
+      + '<div class="recbtns">'
+      + (rec.list.length > REC_ROW ? '<span class="bigbtn focusable" id="recToggle">'+(rec.open ? "Thu gọn ▴" : "Xem thêm ("+(rec.list.length-REC_ROW)+" phim) ▾")+'</span>' : '')
+      + (more && rec.list.length ? '<span class="bigbtn focusable" id="recMore">Tìm thêm phim hay ▾</span>' : '')
+      + '</div>';
+    bindClicks(b);
+    var t = document.getElementById("recToggle"), m = document.getElementById("recMore");
+    if(t) t.onclick = function(){ rec.open = !rec.open; render(); };
+    if(m) m.onclick = function(){
+      m.textContent = "Đang tìm..."; m.onclick = null;
+      var cur = state.listReq;
+      recFetch(base, rec, function(){ rec.open = true; if(cur === state.listReq){ mine = cur; render(); } });
+    };
+  }
+  if(rec.next > 1){ render(); return; } // đã quét rồi trong phiên này
+  recFetch(base, rec, render);
 }
 function showListPage(cfg){
   var page = Math.max(1, parseInt(cfg.page,10)||1);
@@ -615,15 +636,15 @@ function showListPage(cfg){
         }; })(cs[c].getAttribute("data-slug"));
       }
     }
+    if(cfg.rec && page===1) loadRecommend(cfg.base, mine, bindCardClicks); // có bộ nhớ đệm thì vẽ ngay, nên chạy trước khi tìm phim cần chọn lại
     var cards = home.querySelectorAll(".card");
     bindCardClicks(home);
-    if(cfg.rec && page===1) loadRecommend(cfg.base, mine, bindCardClicks);
     delete cfg.nav.scroll; delete cfg.nav.focus;
     cfg.nav.page = page; replaceNav(cfg.nav); // đổi trang = thay mục lịch sử hiện tại, không chồng thêm
     setStatus(items.length ? "" : "Chưa có dữ liệu.");
     var first = null;
     if(cfg.focus){ for(var f=0;f<cards.length;f++) if(cards[f].getAttribute("data-slug")===cfg.focus) first = cards[f]; }
-    if(!first) first = cards[0];
+    if(!first) first = home.querySelector("#grid .card");
     if(first) setFocus(first);
     window.scrollTo(0, (cfg.scroll!=null && cfg.scroll!==undefined) ? cfg.scroll : 0);
     cfg.scroll = null; cfg.focus = null;

@@ -214,3 +214,10 @@ tải lại trang giữ nguyên trang đang xem.
 - Làm: `ratingList(m)` (bỏ nguồn <10 lượt chấm hoặc điểm 0, để khỏi hiện 8.0 từ 2 người); thẻ phim hiện huy hiệu `★ 7.6` góc phải trên (lấy nguồn nhiều lượt chấm nhất); trang chi tiết có dòng "Đánh giá: ★ 6.9/10 IMDb (28.229 lượt) • ★ 7.6/10 TMDB (730 lượt)". Hàng "Xem tiếp" (`continueCardHtml`) không có điểm.
 - Kiểm chứng (localhost, dữ liệu thật): Phim rạp trang 1: 15/24 phim có huy hiệu, 9 phim chưa đủ lượt nên ẩn; chi tiết "Quật Mộ Trùng Ma" hiện đúng điểm; ảnh chụp ổn.
 - Chưa kiểm chứng: TV/điện thoại thật (đã có CSS nhỏ cho màn hẹp); thẻ ở "Yêu thích" chỉ có điểm nếu dữ liệu lưu lúc thêm có `imdb`/`tmdb`.
+
+### 2026-12-12 (tiếp) — [Claude] Hàng "⭐ Đề xuất — phim từ 7★ trở lên" trong Thể loại/Quốc gia
+
+- Lê muốn: chọn thể loại (vd Kinh dị) thì có phần đề xuất phim từ 7 sao trở lên.
+- API `phimapi.com` nhận tham số `sort_field=tmdb.vote_average`/`imdb.vote_average` nhưng KHÔNG sắp xếp thật (kết quả y nguyên) — nên lọc ở phía app: `loadRecommend` tải song song 8 trang đầu (24 phim/trang) của mục, lọc phim có điểm ≥7 (`bestRating`: nguồn nhiều lượt chấm nhất, ≥10 lượt), bỏ trùng, xếp điểm cao trước, lấy 12 phim; hiện thành một hàng ngang phía trên danh sách, chỉ ở trang 1. Có bộ nhớ đệm theo mục (`state.recCache`) trong phiên; kết quả cũ bị bỏ nếu đã sang trang/màn khác (`listReq`). Phim đề xuất bấm vào/Back cũng nhớ vị trí như lưới.
+- Kiểm chứng (localhost, dữ liệu thật): Kinh Dị → 12 phim, toàn ≥7★ (8,4 … 7,3), tải trong ~0,5s; Hàn Quốc 12; Thể Thao 12; Phim 18+ chỉ 2 phim (hiện ít, vẫn đúng); trang 2 không có hàng đề xuất; bấm "Godzilla Trừ Một" từ hàng đề xuất → Back về đúng trang và chọn đúng phim. Ảnh chụp ổn.
+- Giới hạn: chỉ xét 8 trang đầu (≈192 phim mới cập nhật nhất của mục), không phải toàn bộ mục (Kinh dị 114 trang) → là "đề xuất trong phim mới", không phải "hay nhất mọi thời đại". 8 yêu cầu mạng mỗi lần mở một mục mới (có đệm). Chưa thử TV/điện thoại thật.

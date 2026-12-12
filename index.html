@@ -458,12 +458,16 @@ function ratingList(m){
   }
   return out;
 }
+function bestRating(m){
+  var rl = ratingList(m), best = null;
+  for(var i=0;i<rl.length;i++) if(!best || rl[i].n > best.n) best = rl[i]; // nguồn có nhiều lượt chấm nhất
+  return best;
+}
 function cardHtml(m){
   var meta = [m.year||"", m.quality||"", m.lang||"", m.episode_current||""].filter(Boolean).join(" • ");
   var countries = countryNames(m);
   var tag = countries.length ? '<span class="ctag">'+esc(countries.join(" • "))+'</span>' : "";
-  var rl = ratingList(m), best = null;
-  for(var ri=0;ri<rl.length;ri++) if(!best || rl[ri].n > best.n) best = rl[ri]; // lấy nguồn có nhiều lượt chấm nhất
+  var best = bestRating(m);
   if(best) tag += '<span class="crate">★ '+best.v.toFixed(1)+'</span>';
   return '<div class="card focusable" data-slug="'+esc(m.slug)+'" tabindex="-1">'
     + '<img src="'+esc(imgUrl(m.poster_url||m.thumb_url))+'" alt="" loading="lazy">'
@@ -548,6 +552,35 @@ function pagerHtml(cur, total){
   if(total>10) html += '<input class="pgin focusable" id="pgIn" type="number" min="1" max="'+total+'" placeholder="Trang" inputmode="numeric"><span class="bigbtn focusable" id="pgGo">Đi</span>';
   return html + '</div>';
 }
+/* Hàng "Đề xuất": API không sắp xếp được theo điểm, nên tải song song vài trang đầu của mục rồi lọc >=7★ ở phía app. */
+var REC_MIN = 7, REC_PAGES = 8, REC_SHOW = 12;
+function loadRecommend(base, mine, bindClicks){
+  var box = document.getElementById("recBox"); if(!box) return;
+  function render(list){
+    if(mine !== state.listReq) return; // đã sang trang/màn khác
+    var b = document.getElementById("recBox"); if(!b) return;
+    if(!list.length){ b.innerHTML = ""; return; }
+    b.innerHTML = '<h2 class="rowtitle">⭐ Đề xuất — phim từ '+REC_MIN+'★ trở lên</h2><div class="row">'+list.map(cardHtml).join("")+'</div>';
+    bindClicks(b);
+  }
+  state.recCache = state.recCache || {};
+  if(state.recCache[base]){ render(state.recCache[base]); return; }
+  var calls = [];
+  for(var p=1;p<=REC_PAGES;p++){
+    calls.push(api(base+"?page="+p+"&limit=24").then(function(d){ return (d.data&&d.data.items)||[]; }).catch(function(){ return []; }));
+  }
+  Promise.all(calls).then(function(arr){
+    var seen = {}, list = [];
+    arr.forEach(function(items){ items.forEach(function(m){
+      var r = bestRating(m);
+      if(r && r.v >= REC_MIN && !seen[m.slug]){ seen[m.slug] = 1; m._rv = r.v; m._rn = r.n; list.push(m); }
+    }); });
+    list.sort(function(a,b){ return (b._rv - a._rv) || (b._rn - a._rn); });
+    list = list.slice(0, REC_SHOW);
+    state.recCache[base] = list;
+    render(list);
+  });
+}
 function showListPage(cfg){
   var page = Math.max(1, parseInt(cfg.page,10)||1);
   show("home"); setStatus("Đang tải "+cfg.title+" — trang "+page+"...");
@@ -559,6 +592,7 @@ function showListPage(cfg){
     var total = pg.totalPages || page;
     var home = document.getElementById("home");
     home.innerHTML = '<h2 class="rowtitle">'+esc(cfg.title)+(total>1 ? ' <span class="pginfo">— trang '+page+'/'+total+'</span>' : '')+'</h2>'
+      + ((cfg.rec && page===1) ? '<div id="recBox"></div>' : '')
       + '<div class="grid" id="grid"></div>' + pagerHtml(page, total);
     document.getElementById("grid").innerHTML = items.map(cardHtml).join("");
     var btns = home.querySelectorAll(".pgbtn");
@@ -573,12 +607,17 @@ function showListPage(cfg){
     }
     if(pgGo){ pgGo.onclick = jump; pgIn.onkeydown = function(e){ if(e.key==="Enter" || e.keyCode===13){ jump(); e.preventDefault(); } }; }
     // Bấm vào phim: nhớ vị trí cuộn + phim đã chọn trong mục lịch sử này để Back về đúng chỗ
-    var cards = home.querySelectorAll(".card");
-    for(var c=0;c<cards.length;c++){
-      cards[c].onclick = (function(slug){ return function(){
-        cfg.nav.scroll = window.pageYOffset||0; cfg.nav.focus = slug; replaceNav(cfg.nav); openDetail(slug);
-      }; })(cards[c].getAttribute("data-slug"));
+    function bindCardClicks(root){
+      var cs = root.querySelectorAll(".card");
+      for(var c=0;c<cs.length;c++){
+        cs[c].onclick = (function(slug){ return function(){
+          cfg.nav.scroll = window.pageYOffset||0; cfg.nav.focus = slug; replaceNav(cfg.nav); openDetail(slug);
+        }; })(cs[c].getAttribute("data-slug"));
+      }
     }
+    var cards = home.querySelectorAll(".card");
+    bindCardClicks(home);
+    if(cfg.rec && page===1) loadRecommend(cfg.base, mine, bindCardClicks);
     delete cfg.nav.scroll; delete cfg.nav.focus;
     cfg.nav.page = page; replaceNav(cfg.nav); // đổi trang = thay mục lịch sử hiện tại, không chồng thêm
     setStatus(items.length ? "" : "Chưa có dữ liệu.");
@@ -674,7 +713,7 @@ function openListing(kind, slug, name, page, back){
   state.stickyHome = false;
   stopPlayer();
   state.category = kind==="genre" ? "genres" : "countries";
-  showListPage({ base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name, page:page||1, nav:nav, scroll:back&&back.scroll, focus:back&&back.focus });
+  showListPage({ base:"/v1/api/"+(kind==="genre" ? "the-loai" : "quoc-gia")+"/"+slug, title:name, page:page||1, nav:nav, rec:true, scroll:back&&back.scroll, focus:back&&back.focus });
 }
 
 /* ---------- Detail ---------- */
